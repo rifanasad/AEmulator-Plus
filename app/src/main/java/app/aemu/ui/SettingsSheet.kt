@@ -259,9 +259,9 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             // Added 2026-12-08: one-tap performance profiles (see PerfProfile). The profile is derived from the switches
             // below, so changing one of them afterwards shows "Custom" rather than a stale name.
             val profile = PerfProfile.detect(s)
-            val hostMb = remember { RamChoice.hostMb() }
+            val phoneMb = remember { RamChoice.hostMb() }
             val cores = remember { Runtime.getRuntime().availableProcessors() }
-            val recommended = remember(hostMb, cores) { PerfProfile.recommend(hostMb, cores) }
+            val recommended = remember(phoneMb, cores) { PerfProfile.recommend(phoneMb, cores) }
             Text(stringResource(R.string.vs_perf_profile), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.vs_perf_profile_sub), style = MaterialTheme.typography.bodySmall,
