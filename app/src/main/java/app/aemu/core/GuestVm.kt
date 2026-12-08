@@ -188,8 +188,10 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         state = s
         // Only a fully booted Android system resets the process-recovery budget. Recovery and
         // charging images enter RUNNING as soon as their native UI starts, which is not a stable boot.
-        if (s == State.RUNNING && !recoveryMode && !lowPowerBoot && !nativeBoot)
+        if (s == State.RUNNING && !recoveryMode && !lowPowerBoot && !nativeBoot) {
             runCatching { VmRecoveryRecordStore.markStable(ctx, slot, img.id) }
+            runCatching { location.start() }.onFailure { log("location: start failed: " + it.message) }
+        }
         runCatching { liveStatus.publish(img.id, VmUiPolicy.active(s.name)) }
             .onFailure { log("library status: ${it.message}") }
         stateListeners.forEach { runCatching { it(s) } }
@@ -240,6 +242,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     fun micVisible(visible: Boolean) { microphone.visible(visible) }
     val bluetoothSupported get() = engine == Engine.KK && img.api in 9..25 && !recoveryMode && !nativeUi
     private val bluetooth = BluetoothBridge(ctx, paths, { settings.bluetooth && bluetoothSupported }, ::log)
+    private val location = GuestLocationBridge(ctx, img.api, settings.deviceMapping, ::guestShell, ::log)
+    fun locationVisible(visible: Boolean) { location.visible(visible) }
     val wifiSupported get() = WifiEmu.supported(engine, img.api, recoveryMode, nativeUi)
     // 2.x пишет в /dev/eac через AudioHardwareGeneric на 44,1 кГц, HAL 4.x движка — на 48 кГц
     val audio = AudioOut(paths, ::log, if (img.api < 14) 44100 else AudioOut.RATE,
@@ -4580,6 +4584,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             step("vibration") { vibration.stop() }
             step("battery", 8_000) { battery.stop() }
             step("folderShare", 8_000) { folderShare?.stop(); folderShare = null }
+            step("location") { location.stop() }
             step("camera") { camera.stop() }
             step("microphone") { microphone.stop() }
             step("bluetooth") { bluetooth.stop() }
