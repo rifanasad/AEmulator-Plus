@@ -370,6 +370,14 @@ open class VmActivity : ComponentActivity() {
                 vm.log("microphone: host permission ${if (granted) "granted" else "denied"}")
                 if (!granted) toast(getString(R.string.microphone_permission_denied))
             }
+            val locationKeys = setOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (result.keys.any { it in locationKeys }) {
+                val granted = locationKeys.any { result[it] == true } ||
+                    checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                    checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                vm.log("location: host permission ${if (granted) "granted" else "denied"}")
+                if (!granted) toast(getString(R.string.vm_location_permission_denied))
+            }
             val bluetooth = result.filterKeys { it in BluetoothPermissions.required() }
             if (bluetooth.isNotEmpty()) {
                 val granted = bluetooth.values.all { it }
@@ -721,6 +729,12 @@ open class VmActivity : ComponentActivity() {
                 checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                 add(android.Manifest.permission.RECORD_AUDIO)
             if (s.bluetooth && vm.bluetoothSupported) addAll(BluetoothPermissions.missing(this@VmActivity))
+            if (s.deviceMapping.gps == app.aemu.core.DeviceMappingMode.HOST && imgApiSupportsHostGps(vm.img.api)) {
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+            }
         }
         if (needed.isNotEmpty() && (vm.state == GuestVm.State.STOPPED || vm.state == GuestVm.State.FAILED)) {
             hostPermissions.launch(needed.toTypedArray())
@@ -753,7 +767,10 @@ open class VmActivity : ComponentActivity() {
         applyFloatingWindowUi(isInPictureInPictureMode)
         if (::vm.isInitialized && guestOnTexture) texSurface?.let { if (it.isValid && vm.surface == null) vm.surface = it }
         orientationListener?.enable()
-        if (::vm.isInitialized) { vm.cameraVisible(true); vm.micVisible(true); vm.motionVisible(true); if (vm.engine == Engine.N64) vm.sensors.resume(true) }
+        if (::vm.isInitialized) {
+            vm.cameraVisible(true); vm.micVisible(true); vm.motionVisible(true); vm.locationVisible(true)
+            if (vm.engine == Engine.N64) vm.sensors.resume(true)
+        }
     }
 
     override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: android.content.res.Configuration) {
@@ -779,7 +796,7 @@ open class VmActivity : ComponentActivity() {
     }
 
     private fun hideFeeds() {
-        vm.cameraVisible(false); vm.micVisible(false); vm.motionVisible(false)
+        vm.cameraVisible(false); vm.micVisible(false); vm.motionVisible(false); vm.locationVisible(false)
         if (vm.engine == Engine.N64) vm.sensors.resume(false)
     }
 
