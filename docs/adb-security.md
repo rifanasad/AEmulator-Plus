@@ -5,7 +5,10 @@
 The built-in ADB server exposes privileged guest shell and file-sync operations. Until
 ADB AUTH and trusted-key management are implemented and tested against real platform
 ADB clients, the endpoint binds to the device loopback interface only. This prevents
-other devices on the LAN from reaching an unauthenticated root-capable service.
+other devices on the LAN from reaching an unauthenticated root-capable service, but it
+does not authenticate same-device processes: another app on the phone may still be able
+to connect to the loopback port while ADB is enabled. The setting is off by default;
+leave it off except during active USB-forwarded development sessions.
 
 For host-side development, a developer can use an already-authorized USB debugging
 connection and forward a local TCP port to the app's loopback endpoint:
