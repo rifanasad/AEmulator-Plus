@@ -278,6 +278,8 @@ open class VmActivity : ComponentActivity() {
     private var vmRoot: FrameLayout? = null
     /** the tab bar above the guest (the same bar is in the library and in every machine's window) */
     private var tabStripView: ComposeView? = null
+    private var controlOverlayView: ComposeView? = null
+    private var dropVisibilityBeforePip: Int? = null
     /** Added for AEmulator Plus, 2026-11-12: the tab bar is folded away (full screen, the guest goes up under the camera cut-out) */
     private var tabBarHidden by mutableStateOf(false)
     /** true in the translucent windows (VmOverlayActivity*): the machine on top in a tab of two */
@@ -502,6 +504,7 @@ open class VmActivity : ComponentActivity() {
         root.addView(cutoutView, FrameLayout.LayoutParams(0, 0))
         applyVmTheme()
         val overlay = ComposeView(this).apply { setContent { AemuTheme(forceDark = true) { Overlay() } } }
+        controlOverlayView = overlay
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         // corner grips of the resize mode: above everything, only touches that start on a grip are taken
         resizeOverlay = ScreenResizeOverlay(this).apply {
@@ -695,9 +698,15 @@ open class VmActivity : ComponentActivity() {
         applyTabBar()
         applyVmTheme()
         applyCutoutBarrier()
+        applyFloatingWindowUi(isInPictureInPictureMode)
         if (::vm.isInitialized && guestOnTexture) texSurface?.let { if (it.isValid && vm.surface == null) vm.surface = it }
         orientationListener?.enable()
         if (::vm.isInitialized) { vm.cameraVisible(true); vm.micVisible(true); vm.motionVisible(true); if (vm.engine == Engine.N64) vm.sensors.resume(true) }
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        applyFloatingWindowUi(inPip)
     }
 
     override fun onPause() {
@@ -705,7 +714,7 @@ open class VmActivity : ComponentActivity() {
         orientationListener?.disable()
         heldNavKeys.releaseAll()
         // a window of a split stays on screen (paused, not stopped) while the other is in front: its machine keeps its feeds
-        if (::vm.isInitialized && panePos == null) hideFeeds()
+        if (::vm.isInitialized && panePos == null && !isInPictureInPictureMode) hideFeeds()
         super.onPause()
     }
 
@@ -833,6 +842,8 @@ open class VmActivity : ComponentActivity() {
         tabCloseReceiver?.let { runCatching { unregisterReceiver(it) } }
         tabCloseReceiver = null
         tabStripView = null
+        controlOverlayView = null
+        dropVisibilityBeforePip = null
         orientationListener?.disable()
         vmRoot = null
         heldNavKeys.releaseAll()
@@ -880,6 +891,38 @@ open class VmActivity : ComponentActivity() {
 
     /** one tab bar per screen: the bottom half has none (left and right halves both touch the top); the person can fold it away */
     private fun tabBarShown() = panePos != 'B' && !tabBarHidden
+
+    private fun applyFloatingWindowUi(inPip: Boolean) {
+        controlOverlayView?.visibility = if (inPip) View.GONE else View.VISIBLE
+        resizeOverlay?.visibility = if (inPip || !resizeMode) View.GONE else View.VISIBLE
+        if (inPip) {
+            if (dropVisibilityBeforePip == null) dropVisibilityBeforePip = dropView?.visibility
+            dropView?.visibility = View.GONE
+            tabStripView?.visibility = View.GONE
+        } else {
+            dropVisibilityBeforePip?.let { dropView?.visibility = it }
+            dropVisibilityBeforePip = null
+            applyTabBar()
+        }
+    }
+
+    @SuppressLint("NewApi")
+    private fun enterFloatingWindow() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O || overlayVariant || panePos != null) return
+        val root = vmRoot
+        val ratio = app.aemu.core.FloatingWindowPolicy.aspectRatio(
+            root?.width?.takeIf { it > 0 } ?: guestW,
+            root?.height?.takeIf { it > 0 } ?: guestH
+        )
+        val params = android.app.PictureInPictureParams.Builder().apply {
+            if (ratio != null) setAspectRatio(android.util.Rational(ratio.first, ratio.second))
+        }.build()
+        val entered = runCatching { enterPictureInPictureMode(params) }.getOrElse {
+            vm.log("PiP: could not enter floating window: ${it.message}")
+            false
+        }
+        if (!entered) toast(getString(R.string.vm_pip_unavailable))
+    }
 
     private fun applyTabBar() {
         tabStripView?.visibility = if (tabBarShown()) android.view.View.VISIBLE else android.view.View.GONE
@@ -1977,6 +2020,14 @@ open class VmActivity : ComponentActivity() {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.log)) }, leadingIcon = { Icon(Icons.Rounded.Terminal, null) },
                         onClick = { menu = false; showLog = true })
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && panePos == null &&
+                        !overlayVariant && !isInPictureInPictureMode) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.m_floating_window)) },
+                            enabled = canCapture,
+                            onClick = { menu = false; enterFloatingWindow() }
+                        )
+                    }
                     if (tabBarHidden && panePos != 'B') DropdownMenuItem(text = { Text(stringResource(R.string.m_multitask)) }, leadingIcon = { Icon(Icons.Rounded.Apps, null) },
                         onClick = { menu = false; foldTabBar(false) })
                     // the Android button bar no longer folds away on every tap: fold it (and bring it back) from here
