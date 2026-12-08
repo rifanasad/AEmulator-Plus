@@ -73,7 +73,9 @@ static int lzma_alone_step(lzst *s, const uint8_t *in, size_t in_len, size_t *us
         int i;
         for (i = 7; i >= 0; i--) size = (size << 8) | s->hdr[5 + i];
         for (i = 4; i >= 1; i--) dict = (dict << 8) | s->hdr[i];
-        if (s->hdr[0] >= 9 * 5 * 5 || dict < 4096 || dict > 0x70000000u) return ARC_E_DATA;
+        // Bound attacker-controlled LZMA-alone dictionaries before LzmaDec_Allocate.
+        // 160 MiB admits real 64 MiB Android kernels while refusing multi-gigabyte headers.
+        if (s->hdr[0] >= 9 * 5 * 5 || dict < 4096 || dict > (160u * 1024u * 1024u)) return ARC_E_DATA;
         s->known = size != UINT64_MAX;
         s->left = size;
         if (s->known && size < dict) dict = (uint32_t)(size < 4096 ? 4096 : size); /* a small file needs no big window */
