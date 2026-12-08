@@ -108,6 +108,9 @@ android {
         }
     }
     buildFeatures { compose = true; buildConfig = true }
+    testOptions {
+        unitTests.all { testTask -> testTask.maxHeapSize = "1024m" }
+    }
     lint { abortOnError = false; checkReleaseBuilds = false }
 }
 
