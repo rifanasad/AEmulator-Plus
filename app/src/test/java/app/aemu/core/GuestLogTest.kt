@@ -38,7 +38,11 @@ class GuestLogTest {
         File(logs, "main").writeBytes("junk\u0005Tag\u0000valid message\u0000\u0007Abort\u0000unfinished".toByteArray())
         val out = StringWriter()
         GuestLog.writeExport(root, run, out)
-        assertTrue(out.toString().contains("W Tag: valid message\n"))
-        assertFalse(out.toString().contains("unfinished"))
+        val exported = out.toString()
+        assertTrue(exported.contains("W Tag: valid message\n"))
+        // The parser drops the incomplete record; the separately labelled raw-tail section
+        // deliberately preserves bytes for post-mortem diagnostics.
+        assertFalse(exported.substringBefore("=== raw tail").contains("unfinished"))
+        assertTrue(exported.substringAfter("=== raw tail").contains("unfinished"))
     }
 }
