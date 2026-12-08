@@ -352,12 +352,17 @@ class AdbServer(private val vm: GuestVm) {
         val i = s.inp
         val o = java.io.BufferedOutputStream(s.out, 512 * 1024)
         val h = ByteArray(8)
+        fun fail(message: String) {
+            val bytes = message.toByteArray()
+            o.write(id4("FAIL")); o.write(le4(bytes.size)); o.write(bytes); o.flush()
+        }
         while (true) {
             if (!readFully(i, h)) break
             val id = String(h, 0, 4, Charsets.ISO_8859_1)
             val len = le(h, 4)
             if (len < 0 || len > MAX_SYNC_ARG_BYTES) {
                 vm.log("adb: rejected sync argument length $len")
+                fail("invalid sync argument length $len")
                 return
             }
             val arg = ByteArray(len).also { if (!readFully(i, it)) return }
@@ -392,6 +397,7 @@ class AdbServer(private val vm: GuestVm) {
                         if (n < 0 || n > MAX_SYNC_DATA_BYTES) {
                             err = "invalid sync data length $n"
                             fo?.close()
+                            fail(err!!)
                             return
                         }
                         if (cid == "DATA") {
