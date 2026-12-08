@@ -6,14 +6,14 @@ import org.junit.Test
 
 class FloatingWindowPolicyTest {
     @Test fun preservesNormalGuestAspectRatios() {
-        assertEquals(1 to 1_000, FloatingWindowPolicy.aspectRatio(1, 1))
-        assertEquals(1_000 to 1_000, FloatingWindowPolicy.aspectRatio(1080, 1080))
-        assertEquals(1_778 to 1_000, FloatingWindowPolicy.aspectRatio(1920, 1080))
+        assertEquals(10_000 to 10_000, FloatingWindowPolicy.aspectRatio(1, 1))
+        assertEquals(10_000 to 10_000, FloatingWindowPolicy.aspectRatio(1080, 1080))
+        assertEquals(17_778 to 10_000, FloatingWindowPolicy.aspectRatio(1920, 1080))
     }
 
     @Test fun clampsExtremeAspectRatiosToAndroidPipLimits() {
-        assertEquals(418 to 1_000, FloatingWindowPolicy.aspectRatio(1, 10_000))
-        assertEquals(2_390 to 1_000, FloatingWindowPolicy.aspectRatio(10_000, 1))
+        assertEquals(4_185 to 10_000, FloatingWindowPolicy.aspectRatio(1, 10_000))
+        assertEquals(23_900 to 10_000, FloatingWindowPolicy.aspectRatio(10_000, 1))
     }
 
     @Test fun rejectsUnmeasuredViews() {
