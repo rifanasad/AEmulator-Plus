@@ -153,9 +153,7 @@
     <string name="vs_recovery_sub">Uruchom je z menu ⋮. Można wgrać recovery.img z TWRP, OrangeFox lub CWM.</string>
     <string name="vs_recovery_install">Zainstaluj…</string>
     <string name="vs_recovery_failed">To nie jest obraz recovery</string>
-    <string name="m_adb">ADB przez sieć</string>
     <string name="m_adb_enable">Włącz</string>
-    <string name="m_adb_hint">Każdy w tej sieci Wi-Fi dostaje powłokę root oprogramowania. Wyłącz w sieciach publicznych.</string>
     <string name="add_import">Importuj plik firmware</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG — dowolny ROM stock lub custom</string>
     <string name="add_container">Nowy kontener</string>
