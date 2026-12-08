@@ -1,57 +1,64 @@
 # AEmulator Plus — AndVM feature parity and engineering roadmap
 
-This document separates features that are present in the repository from features that still require implementation or device-level proof. AndVM references below describe claims on its public product page (https://andvm.cn/); they are not independent compatibility test results.
+This inventory separates source-level implementations, test coverage, and features that still require real-device validation. AndVM references describe public product claims at https://andvm.cn/; they are not independent compatibility results.
 
 ## Current implementation inventory
 
 | Area | AEmulator Plus implementation | Status / qualification |
 |---|---|---|
-| Multiple concurrent Android guests | Four VM process slots (:vm, :vm1, :vm2, :vm3), per-slot storage leases and split-window activities | Implemented in source; practical concurrency depends on host RAM, thermals and guest workload |
-| Android firmware range | Legacy 32-bit engine plus native 64-bit engine; API 26–37 paths are represented in the 64-bit kernel/runner tree | Firmware compatibility still varies by vendor, ABI, kernel and imported image |
-| OTA / recovery | OTA validation and patching, recovery boot path, rollback checks and preserved guest data | Implemented in source; verify per image before claiming universal OTA support |
-| Root / Magisk | Magisk daemon integration for supported arm64/native guests | Conditional, not universal |
-| ROM catalog | Configurable remote ROM catalog and downloadable firmware links | Catalog metadata is not an independent compatibility guarantee |
-| ADB / remote control | Network ADB server, shell, sync/file transfer, APK install support; VNC and screen recording are separate tools | Network ADB is a privileged root shell and is **not yet protected by ADB AUTH public-key approval** |
-| Device / host integration | Host camera, microphone, Bluetooth, accelerometer, vibration, battery and thermal passthrough/emulation; configurable Wi-Fi identity and scan networks; SIM/RIL profile settings | Capabilities are firmware/API/permission dependent. Wi-Fi is an emulated guest identity over host networking, not a physical radio passed through |
-| Floating VM window | Android system Picture-in-Picture on the four regular VM activities | Added in this branch; compile/unit-test verification pending and real-device interaction testing still required |
-| Offline backup / restore | .aessvm archive and restore flows | Offline archive only; it is **not** a live RAM/device-state snapshot |
-| Live snapshot / instant resume | No QEMU/native save-state implementation identified in the current code | Not implemented |
-| Automatic cold recovery after host process death | Foreground Keeper and per-slot ownership/lease tracking exist; Keeper currently returns START_NOT_STICKY | Not implemented as a complete, idempotent supervisor |
-| Host GPS / GNSS forwarding | No end-to-end guest location HAL/provider bridge identified | Not implemented |
-| Automated scenario runner | ADB shell and APK installation can be used externally | No first-class test-plan scheduler/recorder identified |
+| Android virtual machines | Four independent VM process slots (:vm, :vm1, :vm2, :vm3), separate guest images/data and per-slot storage ownership | Implemented; practical concurrency depends on host RAM, thermals and guest workload |
+| Guest Android range | Legacy 32-bit engine and native arm64 engine; supported API paths currently span API 1–37 depending on engine/image | Not every firmware/API/ABI combination is guaranteed; the import analyzer and boot path decide compatibility |
+| ROM marketplace | Existing ROM catalog and downloadable image/import flows | Catalog metadata is not an independent compatibility guarantee; verify each downloaded image |
+| Recovery / flashing | Existing recovery boot path, OTA validation/patching and rollback-related flows; Magisk integration on supported guests | Conditional by guest format, engine and firmware; not universal |
+| Network ADB | ADB AUTH token/signature/public-key exchange, per-VM trusted host keys, explicit approval/rejection/revocation, packet magic/checksum/size validation, bounded sync payloads, connection and stream caps | Implemented in source with JVM tests; still needs interoperability testing with platform-tools adb against a running guest and LAN security review |
+| Floating window | Android system Picture-in-Picture on all four regular VM activities; floating/split panes are kept out of PiP | Implemented in source; OEM-specific entry/exit, rotation and frame continuity still require physical-device tests |
+| Device mapping | Per-VM mapping profile. GPS: Host or Virtual mock provider for API 30–37. Wi-Fi: Virtual identity/scan results. Cellular: Virtual SIM/RIL. Camera, microphone, Bluetooth and sensors: Host bridges only on their supported older guest API ranges. Vibration: Host/Disabled. Battery: Host/Virtual | Capability-gated, not a physical hardware passthrough for every radio/sensor. Guest GPS is explicitly marked mock; Host GPS requires host permission and is forwarded only while the VM window is visible |
+| VM process recovery | Sticky foreground Keeper plus per-slot recovery record, ownership check, bounded retry budget (3 attempts / 10-minute window), backoff and low-power recovery boot | Cold boot from the guest disk after host process restart; not RAM/device-state restore and not a guarantee against OS/vendor process killing |
+| Live VM snapshots | No QEMU/native save-state implementation identified | Not implemented. The .aessvm archive is an offline backup of stopped guest data, not a live snapshot |
+| Automation / compatibility testing | First-class per-VM test plans with validation, named steps, bounded timeouts/repeats, guest shell, APK install/launch, input actions, assertions, permission inspection and log/report collection | Implemented in source with plan-validation tests; real guest execution and screenshot/UI assertions still need end-to-end validation |
+| App sandbox / privacy space | Each VM has its own guest system, installed apps, accounts and data; multiple slots can keep work/personal/test guests separate | VM-level isolation, not a separate per-app container inside one guest |
+| Security testing | ADB shell, permission inspection, app/system logs and repeatable test plans support manual/automated diagnostics | No full dynamic instrumentation, malware analysis sandbox or tamper-proof security attestation layer |
+| Host compatibility | Android host minimum API 26 and arm64 native engine | Actual experience depends on host kernel, memory, GPU/driver, ROM and thermal limits |
 
-## Engineering priorities
+## Important behavior contracts
 
-### P0 — Network ADB authentication
-Implement the standard ADB AUTH challenge/signature/public-key exchange, persistent per-host-key approval, revoke controls and negative handshake tests. Do not call network ADB authenticated until this is complete. Until then, keep it disabled on untrusted networks.
+- ADB AUTH requires explicit user approval for each new host key, scoped to that VM. Revoking a key disconnects its transports. ADB still exposes a privileged guest shell to approved hosts; disable network ADB when it is not needed and do not expose its port to untrusted networks.
+- GPS Host/Virtual returns mock locations: the guest location framework marks these as mock. This is suitable for compatibility testing, not trusted navigation, fraud checks or location attestation. Host updates pause when the VM window is hidden.
+- VM recovery is cold recovery: it reconstructs a VM object and boots from disk. It cannot preserve in-memory app state, open sockets or exact execution progress after the host process dies.
+- Archive is not snapshot: a stopped-VM archive is a backup/restore format. Calling it a live snapshot or instant pause/resume would be inaccurate.
+- Feature availability is per guest API and engine: the UI should disable unsupported modes rather than show a control that cannot work.
 
-### P1 — VM process supervision
-Persist a small per-slot lifecycle record (image ID, engine, boot generation, intended state, last transition, failure reason). On process start, reconcile that record with the storage lease and live process inventory before offering recovery. Restart only after proving teardown is complete; never let two processes write one VM image. Add bounded retries, backoff, a user-visible crash report and a manual safe-boot path.
+## Remaining engineering priorities
 
-### P1 — Genuine live snapshots
-Choose an engine-supported checkpoint mechanism for each guest engine. A valid snapshot must capture RAM and virtual-device state, coordinate guest filesystem consistency, atomically commit all snapshot files, bind the snapshot to engine/firmware compatibility metadata, and reject partial or incompatible restores. A zip of stopped disk files must continue to be labelled an offline backup, not a live snapshot.
+### P0 — End-to-end protocol and runtime verification
+Run platform-tools adb against a live guest: first-time key approval, reconnect, rejected key, revoked key, install, shell, sync push/pull, disconnect/reconnect and malformed packet handling. Exercise PiP and Host/Virtual GPS on physical Android 10+ devices and representative OEM ROMs.
 
-### P1 — Complete process pause/resume
-Before exposing pause/resume, make process-group ownership uniform for legacy and native 64-bit runners, including guest forks and helper daemons. Pause/resume must be reversible, idempotent, crash-safe, and must not affect other VM slots.
+### P1 — Genuine live snapshots and pause/resume
+Choose an engine-supported checkpoint mechanism for each engine. A valid snapshot must capture RAM and virtual-device state, coordinate guest filesystem consistency, atomically commit all state files, bind the snapshot to engine/firmware compatibility metadata, and reject partial or incompatible restores. A zip of stopped disk files must remain labelled an offline backup.
 
-### P2 — Host location and cellular profiles
-Add a permission-gated location bridge with explicit host/route/mock modes, freshness and accuracy metadata, provider lifecycle, and guest-version compatibility tests. Cellular signal/operator emulation needs its own RIL contract; a fake SIM profile is not the same as mapping physical cell towers.
+### P1 — Recovery hardening
+Test process death during each boot phase, stale storage leases, partial image imports, slot reuse, user-requested shutdown racing with recovery, device reboot and repeated crashes. Recovery must never allow two processes to write the same guest image. Keep retry limits and expose the last failure reason to the user.
 
-### P2 — Repeatable automation
-Add reusable test plans with named steps, ADB operations, app install/launch, assertions, screenshots/log capture, cancellation, timeouts and per-step artifacts. Make tests deterministic and report unsupported firmware operations rather than silently passing.
+### P2 — Broader device mapping
+Add synthetic sensor profiles, virtual camera frames, virtual microphone sources, virtual Bluetooth devices and more complete cellular/network identity only where the guest HAL/RIL contract can be implemented and tested. Do not label these as physical passthrough until they are.
+
+### P2 — Automation expansion
+Add screenshot capture, UI hierarchy/assertion hooks where supported, test fixtures, reusable plan templates, per-step artifacts and a stable export format. Unsupported guest operations must fail visibly rather than silently pass.
 
 ## Release validation matrix
 
-A feature is not "working" merely because the APK builds. Each release candidate should run:
-- Unit tests for protocol parsers, policy decisions, settings migration and archive/checkpoint metadata.
-- Debug and release APK assembly.
-- Install/launch/boot/shutdown tests on representative physical Android hosts.
+A feature is not working merely because the APK builds. Each release candidate should run:
+
+- JVM tests for protocol parsing, RSA AUTH, settings migration, capability gates, recovery policy, automation plan validation and archive metadata.
+- Debug and release APK assembly plus native-library build.
+- Install/launch/boot/shutdown on representative physical Android hosts.
 - Guest boot matrix across supported API bands, ARM32/ARM64 and selected vendor firmware.
 - Four-slot stress and storage-lock tests with concurrent guest writes.
-- Recovery after guest daemon crash, app activity recreation, host process kill and device reboot.
+- Cold recovery after guest daemon crash, activity recreation, host process kill and device reboot.
 - PiP entry/exit, rotation, split-window exclusion, navigation and guest-frame continuity.
-- Network ADB negative tests, key approval/revocation tests and LAN exposure review.
+- ADB key approval/revocation and platform-tools interoperability; network exposure review.
+- Host/Virtual GPS permissions, provider lifecycle, mock flag and behavior while PiP/hidden.
 
 ## Scope of this branch
 
-This branch currently hardens ADB packet/resource handling, repairs stale unit-test wiring, adds Android CI, Dependabot and native PiP for regular VM windows. It does not yet implement ADB host authentication, live QEMU snapshots, automatic VM cold recovery, host GPS passthrough or a first-class automation runner.
+This branch adds PiP, ADB AUTH and network protocol hardening, bounded cold recovery, first-class test plans, per-VM device-mapping profiles with a guest mock-location bridge, Android CI, Dependabot and regression-test repairs. Live QEMU snapshots and complete physical-device end-to-end validation remain outstanding.
