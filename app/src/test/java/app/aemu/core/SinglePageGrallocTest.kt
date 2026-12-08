@@ -17,12 +17,20 @@ class SinglePageGrallocTest {
     private val engines = File("src/main/assets/engines")
     private fun bytes(path: String) = File(engines, path).readBytes()
 
-    /** [s] replaced by [with] (same length) at its first occurrence */
+    /** Replace every occurrence: ELF string tables can carry duplicate copies of one marker. */
     private fun swap(d: ByteArray, s: String, with: String): ByteArray {
         require(s.length == with.length)
         val a = s.toByteArray(Charsets.ISO_8859_1); val b = with.toByteArray(Charsets.ISO_8859_1)
-        val at = (0..d.size - a.size).first { i -> a.indices.all { d[i + it] == a[it] } }
-        return d.copyOf().also { b.copyInto(it, at) }
+        val out = d.copyOf()
+        var found = false
+        for (at in 0..out.size - a.size) {
+            if (a.indices.all { out[at + it] == a[it] }) {
+                b.copyInto(out, at)
+                found = true
+            }
+        }
+        check(found) { "fixture marker not found: $s" }
+        return out
     }
 
     @Test fun pmemModuleUnderTheMutexDeadlocks() {
