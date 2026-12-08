@@ -66,6 +66,32 @@ class DeviceMappingProfileTest {
         assertTrue(DeviceMappingCapabilities.canSelect("battery", DeviceMappingMode.VIRTUAL, 37))
     }
 
+    @Test fun virtualGpsCoordinatesArePersistedAndOutOfRangeValuesAreRejected() {
+        val profile = DeviceMappingProfile(
+            gps = DeviceMappingMode.VIRTUAL,
+            gpsLatitude = -33.8688,
+            gpsLongitude = 151.2093,
+            gpsAccuracyM = 12.5f
+        )
+        val stored = VmSettings().withDeviceMapping(profile)
+        val loaded = VmSettings.fromJson(JSONObject(stored.toJson().toString()))
+        assertEquals(DeviceMappingMode.VIRTUAL, loaded.deviceMapping.gps)
+        assertEquals(-33.8688, loaded.deviceMapping.gpsLatitude, 0.0000001)
+        assertEquals(151.2093, loaded.deviceMapping.gpsLongitude, 0.0000001)
+        assertEquals(12.5f, loaded.deviceMapping.gpsAccuracyM, 0.001f)
+
+        val malformed = JSONObject(stored.toJson().toString()).getJSONObject("deviceMapping")
+            .put("gpsLatitude", 100.0)
+            .put("gpsLongitude", -250.0)
+            .put("gpsAccuracyM", -1.0)
+        val fallback = VmSettings.fromJson(
+            JSONObject().put("deviceMapping", malformed)
+        )
+        assertEquals(37.4219983, fallback.deviceMapping.gpsLatitude, 0.0000001)
+        assertEquals(-122.084, fallback.deviceMapping.gpsLongitude, 0.0000001)
+        assertEquals(5f, fallback.deviceMapping.gpsAccuracyM, 0.001f)
+    }
+
     @Test fun defaultProfileMatchesExistingDefaultVmSettings() {
         val defaults = VmSettings()
         val applied = defaults.withDeviceMapping(defaults.deviceMapping)
