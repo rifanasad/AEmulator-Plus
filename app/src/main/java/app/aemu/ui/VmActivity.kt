@@ -204,6 +204,48 @@ object VmHost {
     @Volatile var vm: GuestVm? = null
 
     /**
+     * Recreates a VM after Android restarts the sticky foreground Keeper with a null Intent.
+     * This is a bounded cold boot from the VM's disk image, not a RAM/device-state restore.
+     */
+    @Synchronized fun recover(ctx: Context): Boolean {
+        if (vm != null) return true
+        val slot = VmSlots.current()
+        val requested = app.aemu.core.VmRecoveryRecordStore.read(ctx, slot) ?: return false
+        val snapshot = VmSlots.snapshot(ctx)
+        val owner = snapshot.owner[slot]
+        if (owner != null && owner != requested.imageId) {
+            android.util.Log.e("AEmulator", "Refusing VM recovery: slot $slot belongs to $owner, not ${requested.imageId}")
+            app.aemu.core.VmRecoveryRecordStore.clear(ctx, slot, requested.imageId)
+            return false
+        }
+        val stored = ImageStore.get(ctx, requested.imageId)
+        if (stored == null) {
+            android.util.Log.e("AEmulator", "Cannot recover VM: image ${requested.imageId} no longer exists")
+            app.aemu.core.VmRecoveryRecordStore.clear(ctx, slot, requested.imageId)
+            return false
+        }
+        val attempt = app.aemu.core.VmRecoveryRecordStore.beginRecovery(ctx, slot) ?: run {
+            android.util.Log.e("AEmulator", "VM cold-recovery budget exhausted or backoff active for slot $slot")
+            return false
+        }
+        val img = runCatching {
+            app.aemu.importer.Analyzer.refresh(ctx, stored).let { refreshed ->
+                refreshed.effective(app.aemu.core.BinderProtocol.wants8(app.aemu.core.VmPaths(ctx, refreshed.id)))
+            }
+        }.getOrElse {
+            android.util.Log.e("AEmulator", "Cannot refresh VM image during recovery", it)
+            app.aemu.core.VmRecoveryRecordStore.clear(ctx, slot, requested.imageId)
+            return false
+        }
+        val restored = GuestVm(ctx.applicationContext, img, attempt.lowPower).also { it.recoveryMode = attempt.recovery }
+        vm = restored
+        VmSlots.adopt(ctx, img.id)
+        restored.log("host process restarted; starting bounded cold recovery attempt ${attempt.attempts}/${app.aemu.core.VmRecoveryPolicy.MAX_ATTEMPTS}")
+        thread(name = "vm-cold-recovery") { restored.boot() }
+        return true
+    }
+
+    /**
      * Turns this process's machine off and takes the process with it. Works without the machine's window (a tab minimized,
      * or a shutdown asked for from another tab): the window, if there is one, is told to close first.
      */
