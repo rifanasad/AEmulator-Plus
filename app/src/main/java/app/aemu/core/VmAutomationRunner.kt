@@ -2,6 +2,7 @@ package app.aemu.core
 
 import org.json.JSONArray
 import org.json.JSONObject
+import android.content.Context
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicBoolean
@@ -198,6 +199,8 @@ class VmAutomationRunner(
     private val running = AtomicBoolean(false)
     private val marker = "__AEMU_TEST_RC_${UUID.randomUUID().toString().replace("-", "")}__"
 
+    private fun emit(event: VmAutomationEvent) { runCatching { onEvent(event) } }
+
     fun cancel() { cancelled.set(true) }
     val isRunning get() = running.get()
 
@@ -207,12 +210,12 @@ class VmAutomationRunner(
         cancelled.set(false)
         val started = System.currentTimeMillis()
         val results = ArrayList<VmAutomationStepResult>()
-        onEvent(VmAutomationEvent.PlanStarted(plan.name, plan.steps.size * plan.repeat))
+        emit(VmAutomationEvent.PlanStarted(plan.name, plan.steps.size * plan.repeat))
         try {
             for (iteration in 1..plan.repeat) {
                 for (step in plan.steps) {
                     if (cancelled.get()) break
-                    onEvent(VmAutomationEvent.StepStarted(iteration, step))
+                    emit(VmAutomationEvent.StepStarted(iteration, step))
                     val stepStart = System.currentTimeMillis()
                     val execution = runCatching { execute(step) }
                     val result = VmAutomationStepResult(
@@ -224,7 +227,7 @@ class VmAutomationRunner(
                         output = (execution.getOrNull()?.second ?: (execution.exceptionOrNull()?.message ?: "Step failed")).take(64 * 1024)
                     )
                     results += result
-                    onEvent(VmAutomationEvent.StepFinished(result))
+                    emit(VmAutomationEvent.StepFinished(result))
                     if (!result.success) break
                 }
                 if (cancelled.get() || results.lastOrNull()?.success == false) break
@@ -235,7 +238,7 @@ class VmAutomationRunner(
         val finished = System.currentTimeMillis()
         val report = writeReport(plan, started, finished, results, cancelled.get())
         return VmAutomationResult(plan.name, started, finished, cancelled.get(), results, report).also {
-            onEvent(VmAutomationEvent.PlanFinished(it))
+            emit(VmAutomationEvent.PlanFinished(it))
         }
     }
 
@@ -334,4 +337,27 @@ class VmAutomationRunner(
         check(tmp.renameTo(report) || run { report.delete(); tmp.renameTo(report) })
         report
     }.getOrNull()
+}
+
+
+/** Saves a reusable test plan privately with the VM it targets. */
+object VmAutomationPlanStore {
+    private fun file(ctx: Context, imageId: String): File {
+        require(imageId.matches(Regex("[A-Za-z0-9_-]{1,64}"))) { "Invalid VM image id" }
+        return File(ctx.filesDir, "vm-tests/$imageId/plan.json")
+    }
+
+    fun load(ctx: Context, imageId: String): VmAutomationPlan? =
+        runCatching { VmAutomationPlan.fromJson(JSONObject(file(ctx, imageId).readText())) }.getOrNull()
+
+    fun save(ctx: Context, imageId: String, plan: VmAutomationPlan) {
+        plan.validate()
+        val target = file(ctx, imageId)
+        target.parentFile?.mkdirs()
+        val tmp = File(target.parentFile, target.name + ".tmp")
+        tmp.writeText(plan.toJson().toString(2))
+        check(tmp.renameTo(target) || run { target.delete(); tmp.renameTo(target) }) {
+            "Cannot save automation plan"
+        }
+    }
 }
