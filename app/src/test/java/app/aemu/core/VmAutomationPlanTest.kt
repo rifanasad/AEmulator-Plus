@@ -56,6 +56,17 @@ class VmAutomationPlanTest {
         assertFails { missingExpected.validate() }
     }
 
+    @Test fun validatesPermissionInspectionAgainstAnExplicitPackage() {
+        VmAutomationPlan("permission audit", listOf(
+            VmAutomationStep("permissions", VmAutomationAction.DUMP_PERMISSIONS, "com.example.app")
+        )).validate()
+        assertFails {
+            VmAutomationPlan("bad permission audit", listOf(
+                VmAutomationStep("permissions", VmAutomationAction.DUMP_PERMISSIONS, "com.example;id")
+            )).validate()
+        }
+    }
+
     @Test fun acceptsBoundedWaitAndTextInput() {
         VmAutomationPlan("simple", listOf(
             VmAutomationStep("wait", VmAutomationAction.WAIT, "0"),
