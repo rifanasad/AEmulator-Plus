@@ -3,7 +3,7 @@ package app.aemu.core
 import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.MessageDigest
-import java.security.Signature
+import javax.crypto.Cipher
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.RSAPublicKeySpec
 import java.util.Base64
@@ -50,17 +50,30 @@ internal object AdbAuth {
 
     /**
      * ADB's device verifies RSA_sign(NID_sha1, token, 20, ...): TOKEN is already
-     * the SHA-1 digest input. Do not hash it a second time.
+     * the SHA-1 digest input. Build the PKCS#1 v1.5 DigestInfo block directly
+     * and perform the public RSA operation; do not hash the token a second time.
      */
+    private val SHA1_DIGEST_INFO_PREFIX = byteArrayOf(
+        0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e,
+        0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14
+    )
+
     fun verify(token: ByteArray, signature: ByteArray, publicKeyText: String): Boolean {
         if (token.size != 20 || signature.size != 256) return false
         val key = publicKey(publicKeyText) ?: return false
         return runCatching {
-            Signature.getInstance("NONEwithRSA").run {
-                initVerify(key)
-                update(token)
-                verify(signature)
+            val encoded = Cipher.getInstance("RSA/ECB/NoPadding").run {
+                init(Cipher.DECRYPT_MODE, key)
+                doFinal(signature)
             }
+            if (encoded.size != 256 || encoded[0] != 0.toByte() || encoded[1] != 1.toByte()) return@runCatching false
+            var separator = 2
+            while (separator < encoded.size && encoded[separator] == 0xff.toByte()) separator++
+            // PKCS#1 v1.5 requires at least eight 0xff padding bytes.
+            if (separator < 10 || separator >= encoded.size || encoded[separator] != 0.toByte()) return@runCatching false
+            val expected = SHA1_DIGEST_INFO_PREFIX + token
+            val actual = encoded.copyOfRange(separator + 1, encoded.size)
+            MessageDigest.isEqual(expected, actual)
         }.getOrDefault(false)
     }
 
