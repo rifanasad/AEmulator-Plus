@@ -48,12 +48,15 @@ internal object AdbAuth {
         }.getOrNull()
     }
 
-    /** ADB hosts sign a 20-byte TOKEN using SHA1withRSA (PKCS#1 v1.5). */
+    /**
+     * ADB's device verifies RSA_sign(NID_sha1, token, 20, ...): TOKEN is already
+     * the SHA-1 digest input. Do not hash it a second time.
+     */
     fun verify(token: ByteArray, signature: ByteArray, publicKeyText: String): Boolean {
         if (token.size != 20 || signature.size != 256) return false
         val key = publicKey(publicKeyText) ?: return false
         return runCatching {
-            Signature.getInstance("SHA1withRSA").run {
+            Signature.getInstance("NONEwithRSA").run {
                 initVerify(key)
                 update(token)
                 verify(signature)
