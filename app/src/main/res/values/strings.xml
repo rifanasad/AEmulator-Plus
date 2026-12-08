@@ -262,7 +262,7 @@
     <string name="vs_ota_working">Installing the OTA… %1$s</string>
     <string name="vs_ota_done">Updated to %1$s (%2$d files patched, %3$d added, %4$d removed).</string>
     <string name="vs_ota_failed">Failed to install the OTA: %1$s</string>
-    <string name="m_adb">ADB over network</string>
+    <string name="m_adb">ADB endpoint</string>
     <string name="m_shell">ADB shell</string>
     <string name="m_shell_hint">Root shell of the firmware. Type a command (e.g. ls /sdcard, getprop, pm list packages).</string>
     <string name="m_shell_input">Command</string>
