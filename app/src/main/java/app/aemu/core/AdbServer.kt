@@ -105,13 +105,13 @@ class AdbServer(private val vm: GuestVm) {
                 val cmd = b.int; val a0 = b.int; val a1 = b.int; val len = b.int
                 val checksum = b.int; val magic = b.int
                 // Reject malformed or oversized packets before allocating attacker-controlled buffers.
-                if (magic != cmd.inv() || len < 0 || len > MAX_PACKET_BYTES) {
+                if (!AdbPacketPolicy.validHeader(cmd, len, magic)) {
                     vm.log("adb: rejected malformed packet (len=$len)")
                     break
                 }
                 val data = ByteArray(len)
                 if (len > 0 && !readFully(input, data)) break
-                if (data.sumOf { it.toInt() and 0xff } != checksum) {
+                if (!AdbPacketPolicy.validChecksum(data, checksum)) {
                     vm.log("adb: rejected packet with invalid checksum")
                     break
                 }
@@ -360,7 +360,7 @@ class AdbServer(private val vm: GuestVm) {
             if (!readFully(i, h)) break
             val id = String(h, 0, 4, Charsets.ISO_8859_1)
             val len = le(h, 4)
-            if (len < 0 || len > MAX_SYNC_ARG_BYTES) {
+            if (!AdbPacketPolicy.validSyncArgumentLength(len)) {
                 vm.log("adb: rejected sync argument length $len")
                 fail("invalid sync argument length $len")
                 return
@@ -394,7 +394,7 @@ class AdbServer(private val vm: GuestVm) {
                     while (true) {
                         if (!readFully(i, h)) { fo?.close(); return }
                         val cid = String(h, 0, 4, Charsets.ISO_8859_1); val n = le(h, 4)
-                        if (n < 0 || n > MAX_SYNC_DATA_BYTES) {
+                        if (!AdbPacketPolicy.validSyncDataLength(n)) {
                             err = "invalid sync data length $n"
                             fo?.close()
                             fail(err!!)
@@ -449,9 +449,6 @@ class AdbServer(private val vm: GuestVm) {
         private const val WRTE = 0x45545257
         private const val CLSE = 0x45534c43
         private const val VERSION = 0x01000000
-        private const val MAX_PACKET_BYTES = 1024 * 1024
-        private const val MAX_SYNC_ARG_BYTES = 1024 * 1024
-        private const val MAX_SYNC_DATA_BYTES = 1024 * 1024
         private const val MAX_STREAMS = 32
         private const val MAX_CONNECTIONS = 8
         private val EMPTY = ByteArray(0)
