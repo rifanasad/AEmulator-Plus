@@ -687,7 +687,7 @@
     <string name="vs_map_microphone">Microphone mapping</string>
     <string name="vs_map_microphone_sub">Host mode forwards phone microphone input on supported guest firmware. Virtual microphone input is not implemented.</string>
     <string name="vs_map_gps">GPS / GNSS mapping</string>
-    <string name="vs_map_gps_sub">Host forwards the phone location; Virtual uses the coordinates below. The guest receives mock locations (isMock=true), so this is for testing, not trusted navigation.</string>
+    <string name="vs_map_gps_sub">Host forwards the phone location; Virtual uses the coordinates below after VM restart. The guest receives mock locations (isMock=true), so this is for testing, not trusted navigation.</string>
     <string name="vs_map_gps_lat">Latitude</string>
     <string name="vs_map_gps_lon">Longitude</string>
     <string name="vs_map_gps_accuracy">Accuracy (metres)</string>
