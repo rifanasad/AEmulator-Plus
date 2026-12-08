@@ -358,6 +358,7 @@
     <string name="vs_wifi_std_be">Wi-Fi 7 (802.11be)</string>
     <string name="vs_wifi_signal">Signal strength</string>
     <string name="vs_wifi_signal_sub">Bars the Wi-Fi icon shows</string>
+    <string name="vm_location_permission_denied">Host location permission was denied. Guest GPS mapping will remain unavailable until location permission is granted.</string>
     <string name="camera_permission_denied">Camera permission denied. The ROM will boot without host-camera access; grant permission in Android app settings and fully restart the VM to retry.</string>
     <string name="vs_skip_setup">Skip setup wizard</string>
     <string name="vs_skip_setup_sub">Mark setup complete and disable recognized setup apps on next full boot. Turning off does not reset completed setup. OEM support may vary.</string>
