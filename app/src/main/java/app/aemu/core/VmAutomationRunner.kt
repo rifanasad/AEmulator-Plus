@@ -17,6 +17,7 @@ enum class VmAutomationAction {
     WAIT,
     ASSERT_CONTAINS,
     ASSERT_PACKAGE,
+    DUMP_PERMISSIONS,
     RESET_APP_DATA,
     SCREENSHOT,
     COLLECT_LOGS
@@ -70,7 +71,7 @@ data class VmAutomationPlan(
                 VmAutomationAction.INSTALL_APK -> require(guestPath(step.value) != null) { "Step ${step.id}: use an absolute guest APK path" }
                 VmAutomationAction.LAUNCH_APP ->
                     require(componentName(step.value) != null) { "Step ${step.id}: use package/class component syntax" }
-                VmAutomationAction.ASSERT_PACKAGE, VmAutomationAction.RESET_APP_DATA ->
+                VmAutomationAction.ASSERT_PACKAGE, VmAutomationAction.DUMP_PERMISSIONS, VmAutomationAction.RESET_APP_DATA ->
                     require(packageName(step.value) != null) { "Step ${step.id}: invalid package name" }
                 VmAutomationAction.TAP -> require(point(step.value)?.size == 2) { "Step ${step.id}: tap needs x,y" }
                 VmAutomationAction.SWIPE -> require(point(step.value)?.size == 5) { "Step ${step.id}: swipe needs x1,y1,x2,y2,durationMs" }
@@ -264,6 +265,14 @@ class VmAutomationRunner(
                 val (ok, out) = shell("pm path ${quote(step.value)}", step.timeoutMs)
                 (ok && out.lineSequence().any { it.trim().startsWith("package:") }) to out
             }
+            VmAutomationAction.DUMP_PERMISSIONS ->
+                shell("dumpsys package ${quote(step.value)}", step.timeoutMs).let { (ok, out) ->
+                    val permissionLines = out.lineSequence().filter { line ->
+                        val lower = line.lowercase()
+                        "permission" in lower || "granted=" in lower || "flags=[" in lower
+                    }.joinToString("\\n")
+                    ok to (permissionLines.ifBlank { out })
+                }
             VmAutomationAction.RESET_APP_DATA ->
                 shell("pm clear ${quote(step.value)}", step.timeoutMs).let { it.first && it.second.contains("Success") to it.second }
             VmAutomationAction.INSTALL_APK ->
