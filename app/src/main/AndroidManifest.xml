@@ -83,6 +83,7 @@
             android:launchMode="standard"
             android:process=":vm"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AEmulator.Vm" />
@@ -95,6 +96,7 @@
             android:launchMode="standard"
             android:process=":vm1"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AEmulator.Vm" />
@@ -107,6 +109,7 @@
             android:launchMode="standard"
             android:process=":vm2"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AEmulator.Vm" />
@@ -119,6 +122,7 @@
             android:launchMode="standard"
             android:process=":vm3"
             android:resizeableActivity="true"
+            android:supportsPictureInPicture="true"
             android:screenOrientation="unspecified"
             android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.AEmulator.Vm" />
