@@ -28,6 +28,7 @@ class AdbServer(private val vm: GuestVm) {
         private set
     private var server: ServerSocket? = null
     private val conns = ConcurrentHashMap.newKeySet<Socket>()
+    private val connectionSlots = Semaphore(MAX_CONNECTIONS)
 
     val running get() = server != null
 
@@ -40,10 +41,20 @@ class AdbServer(private val vm: GuestVm) {
             thread(name = "adb-accept", isDaemon = true) {
                 while (!s.isClosed) {
                     val c = runCatching { s.accept() }.getOrNull() ?: break
+                    if (!connectionSlots.tryAcquire()) {
+                        vm.log("adb: connection limit reached; rejected new client")
+                        runCatching { c.close() }
+                        continue
+                    }
                     conns.add(c)
                     thread(name = "adb-conn", isDaemon = true) {
-                        runCatching { Conn(c).run() }.onFailure { if (!s.isClosed) vm.log("adb: ${it.message}") }
-                        conns.remove(c); runCatching { c.close() }
+                        try {
+                            runCatching { Conn(c).run() }.onFailure { if (!s.isClosed) vm.log("adb: ${it.message}") }
+                        } finally {
+                            conns.remove(c)
+                            runCatching { c.close() }
+                            connectionSlots.release()
+                        }
                     }
                 }
             }
@@ -436,6 +447,7 @@ class AdbServer(private val vm: GuestVm) {
         private const val MAX_SYNC_ARG_BYTES = 1024 * 1024
         private const val MAX_SYNC_DATA_BYTES = 1024 * 1024
         private const val MAX_STREAMS = 32
+        private const val MAX_CONNECTIONS = 8
         private val EMPTY = ByteArray(0)
 
         private fun readFully(i: InputStream, b: ByteArray): Boolean {
