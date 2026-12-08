@@ -1053,7 +1053,7 @@ open class VmActivity : ComponentActivity() {
         }
     }
 
-    private enum class Dlg { NONE, SMS, CALL, WEA, BATTERY, ADB, SHELL, ACTIVITIES, DEVICE, THERMAL, NETDEBUG, INSTALL_APP }
+    private enum class Dlg { NONE, SMS, CALL, WEA, BATTERY, ADB, SHELL, ACTIVITIES, DEVICE, THERMAL, NETDEBUG, INSTALL_APP, AUTOMATION }
 
     // position of the floating menu button; only lasts until the emulator is started again (see resetMenuOffset)
     private var menuOffset by mutableStateOf(Offset.Zero)
@@ -1721,6 +1721,110 @@ open class VmActivity : ComponentActivity() {
     }
 
     @Composable
+    private fun AutomationDialog(onDone: () -> Unit) {
+        val imageId = vm.img.id
+        val saved = remember(imageId) { app.aemu.core.VmAutomationPlanStore.load(this@VmActivity, imageId) }
+        var source by remember(imageId) {
+            mutableStateOf((saved ?: app.aemu.core.VmAutomationPlan.sample()).toJson().toString(2))
+        }
+        var status by remember { mutableStateOf(getString(R.string.m_test_plan_ready)) }
+        var reportPath by remember { mutableStateOf("") }
+        var runningPlan by remember { mutableStateOf(false) }
+        var activeRunner by remember { mutableStateOf<app.aemu.core.VmAutomationRunner?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { if (runningPlan) activeRunner?.cancel() else onDone() },
+            title = { Text(stringResource(R.string.m_test_plan)) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(stringResource(R.string.m_test_plan_description), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.m_test_plan_json), style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        value = source,
+                        onValueChange = { source = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 340.dp),
+                        readOnly = runningPlan,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        singleLine = false
+                    )
+                    Text(status, style = MaterialTheme.typography.bodySmall)
+                    if (reportPath.isNotBlank()) {
+                        Text(stringResource(R.string.m_test_plan_report, reportPath),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                    }
+                    Text(stringResource(R.string.m_test_plan_apk_hint), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (runningPlan) {
+                        TextButton(onClick = { activeRunner?.cancel(); status = getString(R.string.m_test_plan_cancel_requested) }) {
+                            Text(stringResource(R.string.m_test_plan_cancel))
+                        }
+                    } else {
+                        TextButton(onClick = {
+                            runCatching {
+                                val plan = app.aemu.core.VmAutomationPlan.fromJson(org.json.JSONObject(source))
+                                app.aemu.core.VmAutomationPlanStore.save(this@VmActivity, imageId, plan)
+                                status = getString(R.string.m_test_plan_saved)
+                            }.onFailure { status = it.message ?: getString(R.string.m_test_plan_invalid) }
+                        }) { Text(stringResource(R.string.m_test_plan_save)) }
+                        Button(onClick = {
+                            val plan = runCatching { app.aemu.core.VmAutomationPlan.fromJson(org.json.JSONObject(source)) }
+                                .getOrElse {
+                                    status = it.message ?: getString(R.string.m_test_plan_invalid)
+                                    return@Button
+                                }
+                            val outDir = File(filesDir, "vm-tests/$imageId/runs")
+                            val runner = app.aemu.core.VmAutomationRunner(vm, outDir) { event ->
+                                runOnUiThread {
+                                    when (event) {
+                                        is app.aemu.core.VmAutomationEvent.PlanStarted ->
+                                            status = getString(R.string.m_test_plan_starting, event.name, event.totalSteps)
+                                        is app.aemu.core.VmAutomationEvent.StepStarted ->
+                                            status = getString(R.string.m_test_plan_step, event.iteration, event.step.id)
+                                        is app.aemu.core.VmAutomationEvent.StepFinished ->
+                                            status = "${if (event.result.success) "PASS" else "FAIL"} ${event.result.stepId}: ${event.result.output.take(180)}"
+                                        is app.aemu.core.VmAutomationEvent.PlanFinished ->
+                                            status = event.result.summary()
+                                    }
+                                }
+                            }
+                            activeRunner = runner
+                            runningPlan = true
+                            reportPath = ""
+                            status = getString(R.string.m_test_plan_running)
+                            runCatching { app.aemu.core.VmAutomationPlanStore.save(this@VmActivity, imageId, plan) }
+                            thread(name = "vm-automation-plan") {
+                                val result = runCatching { runner.run(plan) }
+                                runOnUiThread {
+                                    runningPlan = false
+                                    activeRunner = null
+                                    result.onSuccess {
+                                        status = it.summary()
+                                        reportPath = it.report?.absolutePath.orEmpty()
+                                    }.onFailure {
+                                        status = it.message ?: getString(R.string.m_test_plan_failed)
+                                    }
+                                }
+                            }
+                        }) { Text(stringResource(R.string.m_test_plan_run)) }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (runningPlan) activeRunner?.cancel() else onDone() }) {
+                    Text(stringResource(if (runningPlan) R.string.m_test_plan_cancel else R.string.close))
+                }
+            }
+        )
+    }
+
+    @Composable
     private fun ShellDialog(onDone: () -> Unit) {
         var input by remember { mutableStateOf("") }
         val scroll = rememberScrollState()
@@ -2196,6 +2300,8 @@ open class VmActivity : ComponentActivity() {
                         enabled = adbReady, onClick = { menu = false; dialog = Dlg.SHELL })
                     DropdownMenuItem(text = { Text(stringResource(R.string.m_activities)) }, leadingIcon = { Icon(Icons.Rounded.Apps, null) },
                         enabled = adbReady, onClick = { menu = false; dialog = Dlg.ACTIVITIES })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.m_test_plan)) }, leadingIcon = { Icon(Icons.Rounded.History, null) },
+                        enabled = running, onClick = { menu = false; dialog = Dlg.AUTOMATION })
                     if (guest.autoPages) {
                         // Broadcom V3D firmware only: how its frames are shown (see GuestScreen.fbMode); for finding out what flickers
                         var fbModeShown by remember { mutableStateOf(guest.fbMode) }
@@ -2243,6 +2349,7 @@ open class VmActivity : ComponentActivity() {
                 Dlg.ADB -> AdbDialog { dialog = Dlg.NONE }
                 Dlg.SHELL -> ShellDialog { dialog = Dlg.NONE }
                 Dlg.ACTIVITIES -> ActivityLauncherDialog(vm) { dialog = Dlg.NONE }
+                Dlg.AUTOMATION -> AutomationDialog { dialog = Dlg.NONE }
                 Dlg.DEVICE -> DeviceDialog { dialog = Dlg.NONE }
                 Dlg.THERMAL -> ThermalDialog(vm.img) { dialog = Dlg.NONE }
                 Dlg.NETDEBUG -> NetDebugDialog(vm.netDebug, vm.img.id) { dialog = Dlg.NONE }
