@@ -62,6 +62,8 @@
     <string name="vs_nav_sub">Back, Home, Recents and Menu under the screen.</string>
     <string name="vs_awake">Keep screen on</string>
     <string name="vs_awake_sub">While the system is open.</string>
+    <string name="vs_pause_hidden">Pause when hidden</string>
+    <string name="vs_pause_hidden_sub">Stop the guest while the machine’s window is not on screen: no CPU and no battery use. Memory, sockets and app state are kept; timers fire when you come back. Off keeps it running in the background.</string>
     <string name="vs_single">Single touch</string>
     <string name="vs_single_sub">For firmware that doesn’t understand multitouch.</string>
     <string name="vm_booting_short">Booting · %1$d s</string>

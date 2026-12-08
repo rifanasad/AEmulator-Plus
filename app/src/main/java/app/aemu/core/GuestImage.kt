@@ -37,6 +37,13 @@ data class VmSettings(
     val lowRam: Boolean = false,
     /** How eagerly the host kills cached guest processes: a [MemoryMode] id (light, medium, aggressive). Applies at the next full VM boot. */
     val memoryMode: String = MemoryMode.DEFAULT.id,
+    /**
+     * Added for AEmulator Plus (2026-12-08). Pause the guest while the machine's window is not on screen (another tab,
+     * the library, the host screen turned off): its whole process tree is stopped with SIGSTOP and resumed with SIGCONT
+     * ([GuestFreezer]), so a machine nobody watches costs no CPU and no battery. Off = the machine keeps running in the
+     * background as before. The Keeper notification stays either way.
+     */
+    val pauseWhenHidden: Boolean = true,
     val showFrame: Boolean = false,
     val showNavBar: Boolean = true,
     val hideMenuButton: Boolean = false,
@@ -245,6 +252,7 @@ data class VmSettings(
         .put("width", width).put("height", height).put("density", density)
         .put("gpu", gpu).put("hwui", hwui).put("jit", jit).put("fullDexopt", fullDexopt).put("fbHz", fbHz)
         .put("touchHz", touchHz).put("netProxy", netProxy).put("netDebug", netDebug).put("vpn", vpn).put("adbNet", adbNet).put("lowRam", lowRam).put("memoryMode", memoryMode)
+        .put("pauseWhenHidden", pauseWhenHidden)
         .put("showFrame", showFrame).put("showNavBar", showNavBar)
         .put("hideMenuButton", hideMenuButton)
         .put("navButtons", NavControls.encode(NavControls.parse(navButtons)))
@@ -428,6 +436,7 @@ data class VmSettings(
                 adbNet = o.optBoolean("adbNet", d.adbNet),
                 lowRam = o.optBoolean("lowRam", d.lowRam),
                 memoryMode = MemoryMode.parse(o.optString("memoryMode", d.memoryMode)).id,
+                pauseWhenHidden = o.optBoolean("pauseWhenHidden", d.pauseWhenHidden),
                 showFrame = o.optBoolean("showFrame", d.showFrame),
                 showNavBar = o.optBoolean("showNavBar", d.showNavBar),
                 hideMenuButton = o.optBoolean("hideMenuButton", d.hideMenuButton),

@@ -351,3 +351,18 @@ is the same as before. Nothing was run on a device or in qemu.
   tuned settings, not stored, so existing VMs need no migration. See `docs/performance-profiles.md`.
 - `gradle.properties`: enabled the Gradle build cache and parallel execution. No native binary was rebuilt or run on a
   device for this entry; native host tests run in CI.
+
+## 2026-12-08: pause when hidden (background CPU and battery)
+
+- Added `app/src/main/java/app/aemu/core/GuestFreezer.kt`: stops a machine's whole process tree with `SIGSTOP` while its
+  window is not on screen and resumes it with `SIGCONT`. The Keeper foreground service keeps the process alive, so
+  Android never froze it before; the translator, `system_server`, every guest app and daemon kept using the CPU behind
+  the library, another tab or a turned-off screen. `GuestVm.onWindowHidden()` / `onWindowVisible()` and
+  `VmActivity.onStop()` / `onResume()` drive it; `stop()` and `boot()` thaw first so a shutdown never waits on a frozen
+  guest. New `VmSettings.pauseWhenHidden` (default on, JSON `pauseWhenHidden`, old images get the default) and the
+  `vs_pause_hidden` toggle under OS behavior (English and Indonesian strings). A machine that is still booting is not
+  frozen; half of a split screen keeps running.
+- `app/src/test/java/app/aemu/core/GuestFreezerTest.kt`: the `/proc` parent walk (names with spaces and parentheses,
+  vanished processes, several roots) and the freeze/thaw policy (parents first, self excluded, dead pids, idempotence,
+  settings round trip) run on the JVM with a fake signal, so CI covers them without a device.
+- See `docs/pause-when-hidden.md`. No native binary was rebuilt and nothing was run on a device or in qemu for this entry.

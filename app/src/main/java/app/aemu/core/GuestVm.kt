@@ -40,6 +40,9 @@ private fun pure32HwcShowsGpuFrames(root: File): Boolean =
         runCatching { f.isFile && String(f.readBytes(), Charsets.ISO_8859_1).contains("debug.aemu.gl") }.getOrDefault(false)
     }
 
+/** How long after its window leaves the screen a machine waits before its guest is frozen (see [GuestVm.onWindowHidden]). */
+private const val BACKGROUND_PAUSE_DELAY_MS = 2_500L
+
 /** Daemons system_server cannot live without: restarted even when init.rc marks them oneshot
  * (MIUI installd dies in the LBE security hook on start). */
 private val ALWAYS_RESTART = setOf("mediaserver", "installd", "netd", "keystore")
@@ -189,7 +192,48 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         runCatching { liveStatus.publish(img.id, VmUiPolicy.active(s.name)) }
             .onFailure { log("library status: ${it.message}") }
         stateListeners.forEach { runCatching { it(s) } }
+        // a machine that finished booting while its window was already gone is frozen now (see onWindowHidden)
+        if (s == State.RUNNING) scheduleBackgroundPause()
     }
+
+    /**
+     * Added for AEmulator Plus (2026-12-08): the machine's window left the screen (another tab, the library, the screen
+     * turned off). With [VmSettings.pauseWhenHidden] on, the guest's processes are stopped shortly after, so the
+     * translator, the framework and every guest app cost no CPU while nobody watches them; [onWindowVisible] resumes
+     * them with their memory, sockets and binder connections intact.
+     */
+    fun onWindowHidden() {
+        windowHidden = true
+        scheduleBackgroundPause()
+    }
+
+    /** The machine's window is back: whatever [onWindowHidden] stopped runs again. */
+    fun onWindowVisible() {
+        windowHidden = false
+        if (freezer.active) freezer.thaw()
+    }
+
+    /**
+     * Freezes the running guest a moment after the window went away. The delay lets the work that follows the last boot
+     * step (properties, dex2oat, the boot animation's exit) finish; a machine that is still booting is not frozen at
+     * all, its boot would only stall until the window comes back. Called again when boot completes while hidden.
+     */
+    private fun scheduleBackgroundPause() {
+        if (!settings.pauseWhenHidden || !windowHidden || stopping || state != State.RUNNING) return
+        if (!pauseScheduled.compareAndSet(false, true)) return
+        Thread({
+            try {
+                Thread.sleep(BACKGROUND_PAUSE_DELAY_MS)
+                if (windowHidden && !stopping && state == State.RUNNING && settings.pauseWhenHidden) freezer.freeze()
+            } catch (_: InterruptedException) {
+            } finally {
+                pauseScheduled.set(false)
+            }
+        }, "guest-pause").start()
+    }
+
+    /** Every process of this machine: the translator, dhdrun, the daemons and the guest's own forks (see [GuestFreezer]). */
+    private fun ownPids(): Collection<Int> = descendantsOf(listOf(AProcess.myPid()), procParents())
 
     val props = PropService(paths, ::log).also {
         // x86 without a GL bridge: only the ES 1 software renderer exists, so apps must not be told ES 2 is there
@@ -304,6 +348,15 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     private val lazyStarts = HashMap<String, Int>()
     private val pgids = LinkedHashSet<Int>()
     @Volatile private var stopping = false
+    /**
+     * Added for AEmulator Plus (2026-12-08): the machine's processes while its window is hidden. The Keeper service
+     * keeps this process alive in the background and Android therefore never freezes it: without [GuestFreezer] the
+     * translator and every guest app keep using the CPU behind a window nobody can see.
+     */
+    private val freezer = GuestFreezer({ ownPids() }, ::log)
+    /** The machine's window is not on screen (another tab, the library, the screen turned off). */
+    @Volatile private var windowHidden = false
+    private val pauseScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /**
      * Android 17's ZygoteProcess also talks to a "zygote_compat" socket (the page-size compatibility zygote). Nothing
@@ -421,6 +474,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             setState(State.FAILED)
             return
         }
+        if (freezer.active) freezer.thaw()
         stopping = false
         failure = null
         setAdbd(false)
@@ -4568,6 +4622,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     fun stop() {
         if (state == State.STOPPED) return
         stopping = true
+        // never shut down through a frozen guest: sync and the daemons' own exit would wait for the timeout
+        if (freezer.active) freezer.thaw()
         setState(State.STOPPING)
         log("stopping system")
         try {

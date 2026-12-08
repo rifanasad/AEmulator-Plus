@@ -52,6 +52,8 @@
     <string name="vs_nav_sub">Kembali, Beranda, Terbaru, dan Menu di bawah layar.</string>
     <string name="vs_awake">Layar tetap menyala</string>
     <string name="vs_awake_sub">Selama sistem terbuka.</string>
+    <string name="vs_pause_hidden">Jeda saat tersembunyi</string>
+    <string name="vs_pause_hidden_sub">Hentikan tamu saat jendela mesin tidak terlihat: tanpa CPU dan hemat baterai. Memori, soket, dan status aplikasi tetap; timer menyala saat kembali. Mati = tetap berjalan di latar belakang.</string>
     <string name="vs_single">Sentuhan tunggal</string>
     <string name="vs_single_sub">Untuk firmware yang tidak memahami multisentuh.</string>
     <string name="vm_booting_short">Booting · %1$d dtk</string>

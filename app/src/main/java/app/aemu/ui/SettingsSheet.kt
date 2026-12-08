@@ -495,6 +495,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             Toggle(stringResource(R.string.vs_hide_menu), stringResource(R.string.vs_hide_menu_sub), s.hideMenuButton) { s = s.copy(hideMenuButton = it) }
             NavigationSettings(s, app.aemu.core.LegacyFirmware.isPreRelease(img.release), app.aemu.core.VirtualInputPolicy.isXperiaPlayModel(img.model)) { s = it }
             Toggle(stringResource(R.string.vs_awake), stringResource(R.string.vs_awake_sub), s.keepScreenOn) { s = s.copy(keepScreenOn = it) }
+            // Added 2026-12-08: pause the guest while its window is hidden (GuestFreezer); saves CPU and battery
+            Toggle(stringResource(R.string.vs_pause_hidden), stringResource(R.string.vs_pause_hidden_sub), s.pauseWhenHidden) { s = s.copy(pauseWhenHidden = it) }
             Toggle(stringResource(R.string.as_led), stringResource(R.string.as_led_sub), s.showLed) { s = s.copy(showLed = it) }
             Toggle(stringResource(R.string.vs_single), stringResource(R.string.vs_single_sub), s.mtMode == 4) { s = s.copy(mtMode = if (it) 4 else 0) }
             Spacer(Modifier.height(8.dp))

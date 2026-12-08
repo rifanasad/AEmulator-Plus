@@ -689,6 +689,8 @@ open class VmActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Added for AEmulator Plus (2026-12-08): a machine paused when its window went away runs again (see GuestVm.onWindowHidden)
+        if (::vm.isInitialized) vm.onWindowVisible()
         windowTurns = windowManager.defaultDisplay.rotation
         hostUi = app.aemu.AppPrefs.hostUiOptions(this)
         tabBarHidden = app.aemu.AppPrefs.tabBarHidden(this) // another machine's window may have changed it
@@ -714,6 +716,9 @@ open class VmActivity : ComponentActivity() {
         // a SurfaceView loses its surface when the window goes away and the guest's frames are dropped; a TextureView keeps its own, and
         // nothing would take the frames from it: let go of it here, the guest takes it again in onResume
         if (::vm.isInitialized && guestOnTexture && texSurface != null && vm.surface === texSurface) vm.surface = null
+        // Added for AEmulator Plus (2026-12-08): nobody can see this machine, let it stop using the CPU (VM settings, "pause when hidden").
+        // A half of a split is still on screen while the other half is in front, so only a window of its own pauses the guest.
+        if (::vm.isInitialized && panePos == null) vm.onWindowHidden()
         super.onStop()
     }
 
