@@ -269,7 +269,13 @@
     <string name="m_shell_clear">Clear</string>
     <string name="m_shell_ctrlc">Ctrl+C</string>
     <string name="m_adb_enable">Enable</string>
-    <string name="m_adb_hint">Anyone on this Wi-Fi network gets a root shell of the firmware. Switch it off on public networks.</string>
+    <string name="m_adb_hint">ADB provides a privileged root shell to approved computers. Disable it on public or untrusted networks.</string>
+    <string name="m_adb_auth_hint">A new computer must present its ADB RSA public key and be approved for this VM before it can connect.</string>
+    <string name="m_adb_pending">Host keys awaiting approval</string>
+    <string name="m_adb_trusted">Approved host keys</string>
+    <string name="m_adb_trust">Trust</string>
+    <string name="m_adb_reject">Reject</string>
+    <string name="m_adb_revoke">Revoke</string>
     <string name="add_import">Import firmware file</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG, TWRP &amp; CWM backups</string>
     <string name="add_container">New container</string>
