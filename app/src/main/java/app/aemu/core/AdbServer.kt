@@ -113,7 +113,10 @@ class AdbServer(private val vm: GuestVm) {
                             "ro.product.device=${p.get("ro.product.device") ?: "aemu"};\u0000"
                         send(CNXN, VERSION, maxData, banner.toByteArray())
                     }
-                    OPEN -> open(a0, String(data).trimEnd('\u0000'))
+                    OPEN -> {
+                        if (streams.size >= MAX_STREAMS) send(CLSE, 0, a0)
+                        else open(a0, String(data).trimEnd('\u0000'))
+                    }
                     OKAY -> streams[a1]?.acked(a0)
                     WRTE -> streams[a1]?.let { it.feed(data); send(OKAY, it.local, it.remote) }
                     CLSE -> streams.remove(a1)?.closedByPeer()
@@ -375,6 +378,11 @@ class AdbServer(private val vm: GuestVm) {
                     while (true) {
                         if (!readFully(i, h)) { fo?.close(); return }
                         val cid = String(h, 0, 4, Charsets.ISO_8859_1); val n = le(h, 4)
+                        if (n < 0 || n > MAX_SYNC_DATA_BYTES) {
+                            err = "invalid sync data length $n"
+                            fo?.close()
+                            return
+                        }
                         if (cid == "DATA") {
                             val chunk = ByteArray(n); if (!readFully(i, chunk)) { fo?.close(); return }
                             if (fo != null && err == null) runCatching { fo.write(chunk) }.onFailure { err = it.message }
@@ -426,6 +434,8 @@ class AdbServer(private val vm: GuestVm) {
         private const val VERSION = 0x01000000
         private const val MAX_PACKET_BYTES = 1024 * 1024
         private const val MAX_SYNC_ARG_BYTES = 1024 * 1024
+        private const val MAX_SYNC_DATA_BYTES = 1024 * 1024
+        private const val MAX_STREAMS = 32
         private val EMPTY = ByteArray(0)
 
         private fun readFully(i: InputStream, b: ByteArray): Boolean {
