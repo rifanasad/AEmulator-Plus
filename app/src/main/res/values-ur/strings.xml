@@ -202,14 +202,12 @@
     <string name="vs_ota_working">OTA انسٹال ہو رہا ہے… %1$s</string>
     <string name="vs_ota_done">%1$s پر اپ ڈیٹ ہو گیا (%2$d فائلوں پر پیچ لگا، %3$d شامل ہوئیں، %4$d ہٹائی گئیں)۔</string>
     <string name="vs_ota_failed">OTA انسٹال نہیں ہوا: %1$s</string>
-    <string name="m_adb">نیٹ ورک پر ADB</string>
     <string name="m_shell">ADB شیل</string>
     <string name="m_shell_hint">فرم ویئر کا روٹ شیل۔ کوئی کمانڈ ٹائپ کریں (مثلاً ls /sdcard، getprop، pm list packages)۔</string>
     <string name="m_shell_input">کمانڈ</string>
     <string name="m_shell_clear">صاف کریں</string>
     <string name="m_shell_ctrlc">Ctrl+C</string>
     <string name="m_adb_enable">فعال کریں</string>
-    <string name="m_adb_hint">اس Wi-Fi نیٹ ورک پر موجود کوئی بھی شخص فرم ویئر کا روٹ شیل حاصل کر سکتا ہے۔ عوامی نیٹ ورکس پر اسے بند رکھیں۔</string>
     <string name="add_import">فرم ویئر فائل امپورٹ کریں</string>
     <string name="add_import_sub">ZIP، TAR/MD5، IMG، TWRP اور CWM بیک اپس</string>
     <string name="add_container">نیا کنٹینر</string>
