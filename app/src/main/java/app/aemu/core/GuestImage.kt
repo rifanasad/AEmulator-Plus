@@ -34,6 +34,10 @@ data class VmSettings(
     val vpn: Boolean = true,
     /** ADB over the network (AdbServer) was switched on for this VM: it is started again once the guest's adbd is up at every boot. Set from the ADB dialog, not the settings sheet. */
     val adbNet: Boolean = false,
+    /** Public ADB host keys explicitly approved for this VM. Each value is the canonical Base64 RSA token. */
+    val adbTrustedKeys: List<String> = emptyList(),
+    /** Unapproved host keys waiting for an explicit user decision in the ADB dialog. */
+    val adbPendingKeys: List<String> = emptyList(),
     val lowRam: Boolean = false,
     /** How eagerly the host kills cached guest processes: a [MemoryMode] id (light, medium, aggressive). Applies at the next full VM boot. */
     val memoryMode: String = MemoryMode.DEFAULT.id,
@@ -244,7 +248,10 @@ data class VmSettings(
     fun toJson(): JSONObject = JSONObject()
         .put("width", width).put("height", height).put("density", density)
         .put("gpu", gpu).put("hwui", hwui).put("jit", jit).put("fullDexopt", fullDexopt).put("fbHz", fbHz)
-        .put("touchHz", touchHz).put("netProxy", netProxy).put("netDebug", netDebug).put("vpn", vpn).put("adbNet", adbNet).put("lowRam", lowRam).put("memoryMode", memoryMode)
+        .put("touchHz", touchHz).put("netProxy", netProxy).put("netDebug", netDebug).put("vpn", vpn).put("adbNet", adbNet)
+        .put("adbTrustedKeys", JSONArray(AdbAuth.normalizeKeys(adbTrustedKeys, 16)))
+        .put("adbPendingKeys", JSONArray(AdbAuth.normalizeKeys(adbPendingKeys, 8)))
+        .put("lowRam", lowRam).put("memoryMode", memoryMode)
         .put("showFrame", showFrame).put("showNavBar", showNavBar)
         .put("hideMenuButton", hideMenuButton)
         .put("navButtons", NavControls.encode(NavControls.parse(navButtons)))
@@ -426,6 +433,12 @@ data class VmSettings(
                 netDebug = o.optBoolean("netDebug", d.netDebug),
                 vpn = o.optBoolean("vpn", d.vpn),
                 adbNet = o.optBoolean("adbNet", d.adbNet),
+                adbTrustedKeys = o.optJSONArray("adbTrustedKeys")?.let { a ->
+                    AdbAuth.normalizeKeys((0 until minOf(a.length(), 64)).map { a.optString(it) }, 16)
+                } ?: emptyList(),
+                adbPendingKeys = o.optJSONArray("adbPendingKeys")?.let { a ->
+                    AdbAuth.normalizeKeys((0 until minOf(a.length(), 64)).map { a.optString(it) }, 8)
+                } ?: emptyList(),
                 lowRam = o.optBoolean("lowRam", d.lowRam),
                 memoryMode = MemoryMode.parse(o.optString("memoryMode", d.memoryMode)).id,
                 showFrame = o.optBoolean("showFrame", d.showFrame),
