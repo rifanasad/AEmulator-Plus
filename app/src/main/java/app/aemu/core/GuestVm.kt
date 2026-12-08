@@ -66,7 +66,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
      * GL library (assets/engines/kk-x86/libGLES.so) exists: a guest that is told about a GPU it cannot reach loops in
      * EGL, so the GPU and hardware UI options are off for it meanwhile (software rendering in the guest).
      */
-    val settings = img.settings.let { s ->
+    val settings = img.settings.withDeviceMapping(img.settings.deviceMapping).let { s ->
         // Added for AEmulator Plus (2026-11-14): an x86 / x86-64 guest runs under the translator, which cannot keep the JIT's code cache
         // (one memfd mapped twice) coherent: Android 10 x86-64 SystemUI died on every start in "oat_quick_method_header.cc:44 Failed to
         // find Dex offset for PC offset 0x5b ... TunerServiceImpl.addTunable" and com.android.phone aborted in "Could not find dex_pc",
