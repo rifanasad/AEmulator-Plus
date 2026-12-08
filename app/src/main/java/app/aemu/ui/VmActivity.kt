@@ -1566,10 +1566,14 @@ open class VmActivity : ComponentActivity() {
                         Switch(on, { v -> vm.adb.setEnabled(v); on = vm.adb.running })
                     }
                     if (on) {
-                        val ips = app.aemu.core.AdbServer.addresses()
-                        for (ip in ips.ifEmpty { listOf("127.0.0.1") })
-                            Text("adb connect $ip:${vm.adb.port}", style = MaterialTheme.typography.bodyLarge,
-                                fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                        Text("From a computer with an authorized USB debugging connection:",
+                            style = MaterialTheme.typography.bodySmall)
+                        Text("adb forward tcp:${vm.adb.port} tcp:${vm.adb.port}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                        Text("adb connect 127.0.0.1:${vm.adb.port}",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                     }
                     Text(stringResource(R.string.m_adb_hint), style = MaterialTheme.typography.bodySmall)
                 }
