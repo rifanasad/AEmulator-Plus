@@ -186,6 +186,10 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     private val liveStatus = LiveVmStatus(ctx.filesDir, slot)
     private fun setState(s: State) {
         state = s
+        // Only a fully booted Android system resets the process-recovery budget. Recovery and
+        // charging images enter RUNNING as soon as their native UI starts, which is not a stable boot.
+        if (s == State.RUNNING && !recoveryMode && !lowPowerBoot && !nativeBoot)
+            runCatching { VmRecoveryRecordStore.markStable(ctx, slot, img.id) }
         runCatching { liveStatus.publish(img.id, VmUiPolicy.active(s.name)) }
             .onFailure { log("library status: ${it.message}") }
         stateListeners.forEach { runCatching { it(s) } }
@@ -475,6 +479,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         input.serve()
         frames.serve()
         power.writeText("")
+        Keeper.hold(ctx, img.name, img.id, recoveryMode, lowPowerBoot)
         bootAt = System.currentTimeMillis()
         setState(State.BOOTING)
         services.forEach { service ->
@@ -553,7 +558,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         input.serve()
         frames.serve()
         runCatching { power.writeText(""); power.setWritable(true, false) }
-        Keeper.hold(ctx, img.name)
+        Keeper.hold(ctx, img.name, img.id, recoveryMode, lowPowerBoot)
         bootAt = System.currentTimeMillis()
         bootDoneAt = 0
         setState(State.BOOTING)
@@ -670,6 +675,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         val r = RecoveryImage.dir(paths)
         runCatching { File(r, "tmp/recovery.log").delete() }
         runCatching { File(paths.bin, "recovery.trace").delete() }
+        Keeper.hold(ctx, img.name, recoveryMode = true, lowPower = lowPowerBoot)
         // debugging: run/recovery.strace traces the guest's system calls into run/recovery.trace
         val trace = if (File(paths.bin, "recovery.strace").exists()) {
             log("recovery: tracing system calls into run/recovery.trace")
@@ -1641,7 +1647,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             it.userQemuArgs = s.qemuArgs
         }
         runnerRef = r
-        Keeper.hold(ctx, img.name)
+        Keeper.hold(ctx, img.name, img.id, recoveryMode, lowPowerBoot)
 
         watchFb0()
         bootAt = System.currentTimeMillis()
@@ -4605,6 +4611,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             step("stubs") { extraStubs.forEach { it.stop() }; extraStubs.clear() }
             step("lmk") { lmk?.stop(); lmk = null }
         } finally {
+            runCatching { VmRecoveryRecordStore.clear(ctx, slot, img.id) }
             runCatching { Keeper.release(ctx) }
             setState(State.STOPPED)
         }
