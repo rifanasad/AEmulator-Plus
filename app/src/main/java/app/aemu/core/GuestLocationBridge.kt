@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
-import android.os.Handler
 import android.os.HandlerThread
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -37,7 +36,6 @@ internal class GuestLocationBridge(
         Thread(r, "guest-location-forward").apply { isDaemon = true }
     }
     private val looperThread = HandlerThread("host-location-listener").apply { start() }
-    private val handler = Handler(looperThread.looper)
 
     @Volatile private var providersReady = false
     @Volatile private var gpsReady = false
@@ -107,6 +105,7 @@ internal class GuestLocationBridge(
     private fun ensureGuestProviders(): Boolean {
         if (providersReady) return true
         val command = """
+            appops set com.android.shell android:mock_location allow >/dev/null 2>&1 || true
             cmd location providers add-test-provider gps --requiresSatellite --supportsAltitude --supportsSpeed --supportsBearing --powerRequirement 1 >/dev/null 2>&1 || true
             if cmd location providers set-test-provider-enabled gps true >/dev/null 2>&1; then echo $MARKER_GPS; fi
             cmd location providers add-test-provider network --requiresNetwork --supportsAltitude --supportsSpeed --supportsBearing --powerRequirement 1 >/dev/null 2>&1 || true
@@ -144,7 +143,7 @@ internal class GuestLocationBridge(
             else -> LocationManager.NETWORK_PROVIDER
         }
         try {
-            manager?.requestLocationUpdates(provider, 2_000L, 0f, listener, handler.looper)
+            manager?.requestLocationUpdates(provider, 2_000L, 0f, listener, looperThread.looper)
                 ?: throw IllegalStateException("host location service is unavailable")
             updatesRegistered = true
             val last = runCatching { manager?.getLastKnownLocation(provider) }.getOrNull()
