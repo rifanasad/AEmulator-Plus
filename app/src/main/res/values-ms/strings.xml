@@ -202,14 +202,12 @@
     <string name="vs_ota_working">Memasang OTA… %1$s</string>
     <string name="vs_ota_done">Dikemas kini kepada %1$s (%2$d fail ditampal, %3$d ditambah, %4$d dibuang).</string>
     <string name="vs_ota_failed">OTA tidak dipasang: %1$s</string>
-    <string name="m_adb">ADB melalui rangkaian</string>
     <string name="m_shell">Shell ADB</string>
     <string name="m_shell_hint">Shell root perisian tegar. Taip arahan (cth. ls /sdcard, getprop, pm list packages).</string>
     <string name="m_shell_input">Arahan</string>
     <string name="m_shell_clear">Kosongkan</string>
     <string name="m_shell_ctrlc">Ctrl+C</string>
     <string name="m_adb_enable">Dayakan</string>
-    <string name="m_adb_hint">Sesiapa sahaja pada rangkaian Wi-Fi ini mendapat shell root perisian tegar. Matikan pada rangkaian awam.</string>
     <string name="add_import">Import fail perisian tegar</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG, sandaran TWRP &amp; CWM</string>
     <string name="add_container">Kontena baharu</string>
