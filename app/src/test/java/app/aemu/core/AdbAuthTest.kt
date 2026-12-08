@@ -32,7 +32,7 @@ class AdbAuthTest {
         assertNotNull(canonical)
         assertEquals(line.substringBefore(' '), canonical)
         assertNotNull(AdbAuth.publicKey(canonical!!))
-        assertEquals(24, AdbAuth.fingerprint(line).length)
+        assertEquals(64, AdbAuth.fingerprint(line).length)
     }
 
     @Test fun verifiesAdbSha1RsaSignatureAndRejectsReplay() {
