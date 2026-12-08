@@ -1286,3 +1286,44 @@ private fun OtaSection(img: GuestImage, busy: Boolean, setBusy: (Boolean) -> Uni
         )
     }
 }
+
+
+@Composable
+private fun MappingPicker(
+    title: String,
+    subtitle: String,
+    selected: app.aemu.core.DeviceMappingMode,
+    available: Set<app.aemu.core.DeviceMappingMode>,
+    onSelect: (app.aemu.core.DeviceMappingMode) -> Unit
+) {
+    fun label(mode: app.aemu.core.DeviceMappingMode) = when (mode) {
+        app.aemu.core.DeviceMappingMode.HOST -> R.string.vs_map_host
+        app.aemu.core.DeviceMappingMode.VIRTUAL -> R.string.vs_map_virtual
+        app.aemu.core.DeviceMappingMode.DISABLED -> R.string.vs_map_disabled
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            app.aemu.core.DeviceMappingMode.entries.forEach { mode ->
+                val enabled = mode in available
+                if (mode == selected) {
+                    Button(
+                        onClick = { onSelect(mode) },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(label(mode))) }
+                } else {
+                    OutlinedButton(
+                        onClick = { onSelect(mode) },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(label(mode))) }
+                }
+            }
+        }
+    }
+}
