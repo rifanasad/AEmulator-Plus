@@ -85,7 +85,7 @@ internal object AdbAuth {
         val token = canonicalPublicKey(publicKeyText) ?: return "invalid"
         val blob = Base64.getDecoder().decode(token)
         val digest = MessageDigest.getInstance("SHA-256").digest(blob)
-        return digest.take(12).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return digest.joinToString("") { "%02x".format(it.toInt() and 0xff) }
     }
 
     private fun readLe32(bytes: ByteArray, offset: Int): Long =
