@@ -1,0 +1,73 @@
+package app.aemu.core
+
+import java.math.BigInteger
+import java.security.KeyFactory
+import java.security.MessageDigest
+import java.security.Signature
+import java.security.interfaces.RSAPublicKey
+import java.security.spec.RSAPublicKeySpec
+import java.util.Base64
+
+/**
+ * ADB AUTH public-key parsing and RSA/SHA-1 token verification.
+ *
+ * The wire public key is the Android adb RSAPublicKey struct:
+ * len, n0inv, 64 little-endian modulus words, 64 Montgomery RR words, exponent.
+ * Only modulus/exponent are needed for JCA verification; the precomputed words are
+ * retained in the encoded key but are never trusted as verification inputs.
+ */
+internal object AdbAuth {
+    private const val RSA_WORDS = 64
+    private const val RSA_BYTES = RSA_WORDS * 4
+    private const val STRUCT_BYTES = 4 + 4 + RSA_BYTES + RSA_BYTES + 4
+    private const val MODULUS_OFFSET = 8
+    private const val EXPONENT_OFFSET = MODULUS_OFFSET + RSA_BYTES
+
+    fun canonicalPublicKey(value: String): String? {
+        val token = value.trim().substringBefore(Regex("\\s"))
+        if (token.isEmpty() || token.length > 2048) return null
+        val blob = runCatching { Base64.getDecoder().decode(token) }.getOrNull() ?: return null
+        if (blob.size != STRUCT_BYTES || readLe32(blob, 0) != RSA_WORDS.toLong()) return null
+        val modulusBytes = blob.copyOfRange(MODULUS_OFFSET, MODULUS_OFFSET + RSA_BYTES).reversedArray()
+        val modulus = BigInteger(1, modulusBytes)
+        val exponentValue = readLe32(blob, EXPONENT_OFFSET)
+        if (modulus.bitLength() != 2048 || !modulus.testBit(0) || exponentValue != 65537L) return null
+        return token
+    }
+
+    fun publicKey(value: String): RSAPublicKey? {
+        val token = canonicalPublicKey(value) ?: return null
+        val blob = runCatching { Base64.getDecoder().decode(token) }.getOrNull() ?: return null
+        val modulus = BigInteger(1, blob.copyOfRange(MODULUS_OFFSET, MODULUS_OFFSET + RSA_BYTES).reversedArray())
+        val exponent = BigInteger.valueOf(readLe32(blob, EXPONENT_OFFSET))
+        return runCatching {
+            KeyFactory.getInstance("RSA").generatePublic(RSAPublicKeySpec(modulus, exponent)) as RSAPublicKey
+        }.getOrNull()
+    }
+
+    /** ADB hosts sign a 20-byte TOKEN using SHA1withRSA (PKCS#1 v1.5). */
+    fun verify(token: ByteArray, signature: ByteArray, publicKeyText: String): Boolean {
+        if (token.size != 20 || signature.size != 256) return false
+        val key = publicKey(publicKeyText) ?: return false
+        return runCatching {
+            Signature.getInstance("SHA1withRSA").run {
+                initVerify(key)
+                update(token)
+                verify(signature)
+            }
+        }.getOrDefault(false)
+    }
+
+    fun fingerprint(publicKeyText: String): String {
+        val token = canonicalPublicKey(publicKeyText) ?: return "invalid"
+        val blob = Base64.getDecoder().decode(token)
+        val digest = MessageDigest.getInstance("SHA-256").digest(blob)
+        return digest.take(12).joinToString("") { "%02x".format(it.toInt() and 0xff) }
+    }
+
+    private fun readLe32(bytes: ByteArray, offset: Int): Long =
+        (bytes[offset].toLong() and 0xff) or
+            ((bytes[offset + 1].toLong() and 0xff) shl 8) or
+            ((bytes[offset + 2].toLong() and 0xff) shl 16) or
+            ((bytes[offset + 3].toLong() and 0xff) shl 24)
+}
