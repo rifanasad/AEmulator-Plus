@@ -57,8 +57,10 @@ class DeviceMappingProfileTest {
 
     @Test fun unavailableHardwareModesCannotBeSelected() {
         assertTrue(DeviceMappingCapabilities.canSelect("gps", DeviceMappingMode.DISABLED, 37))
-        assertFalse(DeviceMappingCapabilities.canSelect("gps", DeviceMappingMode.HOST, 37))
-        assertFalse(DeviceMappingCapabilities.canSelect("gps", DeviceMappingMode.VIRTUAL, 37))
+        assertTrue(DeviceMappingCapabilities.canSelect("gps", DeviceMappingMode.HOST, 37))
+        assertTrue(DeviceMappingCapabilities.canSelect("gps", DeviceMappingMode.VIRTUAL, 37))
+        assertFalse(DeviceMappingCapabilities.canSelect("gps", DeviceMappingMode.HOST, 29))
+        assertFalse(DeviceMappingCapabilities.canSelect("gps", DeviceMappingMode.VIRTUAL, 29))
         assertTrue(DeviceMappingCapabilities.canSelect("wifi", DeviceMappingMode.VIRTUAL, 37))
         assertFalse(DeviceMappingCapabilities.canSelect("wifi", DeviceMappingMode.HOST, 37))
         assertTrue(DeviceMappingCapabilities.canSelect("cellular", DeviceMappingMode.VIRTUAL, 37))
