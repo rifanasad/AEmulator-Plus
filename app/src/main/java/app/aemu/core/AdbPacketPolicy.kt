@@ -14,7 +14,7 @@ internal object AdbPacketPolicy {
     const val MAX_CONNECTIONS = 4
     const val MAX_STREAMS_PER_CONNECTION = 8
     const val MAX_QUEUED_PACKETS_PER_STREAM = 2
-    const val SOCKET_READ_TIMEOUT_MS = 120_000
+    const val HANDSHAKE_READ_TIMEOUT_MS = 30_000
     const val MAX_SERVICE_NAME_BYTES = 4 shl 10
 
     fun validHeader(command: Int, length: Int, magic: Int): Boolean =
