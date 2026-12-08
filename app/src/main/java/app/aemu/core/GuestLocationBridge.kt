@@ -82,24 +82,32 @@ internal class GuestLocationBridge(
         }
     }
 
+    /**
+     * Stops forwarding but keeps the worker/looper reusable: a GuestVm instance can be stopped and booted again
+     * without reconstructing its host bridges.
+     */
     fun stop() {
         running.set(false)
         visible.set(false)
         runCatching { manager?.removeUpdates(listener) }
         updatesRegistered = false
-        if (providersReady) {
-            worker.execute {
-                runCatching {
-                    runGuest(
-                        "cmd location providers remove-test-provider gps >/dev/null 2>&1 || true; " +
-                            "cmd location providers remove-test-provider network >/dev/null 2>&1 || true",
-                        15_000L
-                    )
+        val removeProviders = providersReady
+        providersReady = false
+        gpsReady = false
+        networkReady = false
+        if (removeProviders) {
+            runCatching {
+                worker.execute {
+                    runCatching {
+                        runGuest(
+                            "cmd location providers remove-test-provider gps >/dev/null 2>&1 || true; " +
+                                "cmd location providers remove-test-provider network >/dev/null 2>&1 || true",
+                            15_000L
+                        )
+                    }
                 }
             }
         }
-        worker.shutdown()
-        runCatching { looperThread.quitSafely() }
     }
 
     private fun ensureGuestProviders(): Boolean {
@@ -182,8 +190,11 @@ internal class GuestLocationBridge(
     }
 
     private fun publish(location: Location) {
+        val now = System.currentTimeMillis()
+        // Do not seed the guest with a stale cached host fix or a timestamp from a broken host clock.
+        if (location.time <= 0L || location.time > now + 60_000L || now - location.time > 120_000L) return
         val accuracy = if (location.hasAccuracy()) location.accuracy.toDouble() else profile.gpsAccuracyM.toDouble()
-        publish(location.latitude, location.longitude, accuracy, location.time.takeIf { it > 0L } ?: System.currentTimeMillis())
+        publish(location.latitude, location.longitude, accuracy, location.time)
     }
 
     private fun publish(latitude: Double, longitude: Double, accuracy: Double, timestamp: Long) {
