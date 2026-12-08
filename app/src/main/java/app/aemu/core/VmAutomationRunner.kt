@@ -67,12 +67,18 @@ data class VmAutomationPlan(
             require(step.timeoutMs in 1_000L..120_000L) { "Step ${step.id}: timeout must be 1–120 seconds" }
             when (step.action) {
                 VmAutomationAction.INSTALL_APK -> require(guestPath(step.value) != null) { "Step ${step.id}: use an absolute guest APK path" }
-                VmAutomationAction.LAUNCH_APP, VmAutomationAction.ASSERT_PACKAGE, VmAutomationAction.RESET_APP_DATA ->
+                VmAutomationAction.LAUNCH_APP ->
+                    require(componentName(step.value) != null) { "Step ${step.id}: use package/class component syntax" }
+                VmAutomationAction.ASSERT_PACKAGE, VmAutomationAction.RESET_APP_DATA ->
                     require(packageName(step.value) != null) { "Step ${step.id}: invalid package name" }
                 VmAutomationAction.TAP -> require(point(step.value)?.size == 2) { "Step ${step.id}: tap needs x,y" }
                 VmAutomationAction.SWIPE -> require(point(step.value)?.size == 5) { "Step ${step.id}: swipe needs x1,y1,x2,y2,durationMs" }
                 VmAutomationAction.WAIT -> require(step.value.toLongOrNull() in 0L..60_000L) { "Step ${step.id}: wait must be 0–60000 ms" }
                 VmAutomationAction.SHELL, VmAutomationAction.ASSERT_CONTAINS -> require(step.value.isNotBlank()) { "Step ${step.id}: command is empty" }
+                VmAutomationAction.ASSERT_CONTAINS -> {
+                    require(step.value.isNotBlank()) { "Step ${step.id}: command is empty" }
+                    require(step.expected.isNotEmpty()) { "Step ${step.id}: expected text is empty" }
+                }
                 VmAutomationAction.INPUT_TEXT -> require(step.value.isNotEmpty()) { "Step ${step.id}: text is empty" }
                 VmAutomationAction.SCREENSHOT, VmAutomationAction.COLLECT_LOGS -> Unit
             }
@@ -114,6 +120,14 @@ data class VmAutomationPlan(
 
         fun packageName(value: String): String? =
             value.takeIf { it.length <= 255 && it.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+")) }
+
+        fun componentName(value: String): String? {
+            val parts = value.split('/', limit = 2)
+            if (parts.size != 2 || packageName(parts[0]) == null) return null
+            val cls = parts[1]
+            if (!cls.matches(Regex("\\.?[A-Za-z0-9_.$]+"))) return null
+            return value
+        }
 
         fun guestPath(value: String): String? {
             if (!value.startsWith("/") || value.length > 240 || value.any { it.isWhitespace() || it == '\u0000' }) return null
@@ -271,12 +285,12 @@ class VmAutomationRunner(
             }
             VmAutomationAction.SCREENSHOT -> {
                 val path = "/sdcard/aemu-test-${marker.removePrefix("__AEMU_TEST_RC_").removeSuffix("__")}.png"
-                shell("mkdir -p /sdcard/AEmulatorTests && screencap -p /sdcard/AEmulatorTests/${File(path).name}", step.timeoutMs)
+                shell("mkdir -p /sdcard/AEmulatorTests && screencap -p /sdcard/AEmulatorTests/${File(path).name} && test -s /sdcard/AEmulatorTests/${File(path).name}", step.timeoutMs)
                     .let { it.first to (it.second + "\nScreenshot: /sdcard/AEmulatorTests/${File(path).name}") }
             }
             VmAutomationAction.COLLECT_LOGS -> {
                 val name = "aemu-test-${marker.removePrefix("__AEMU_TEST_RC_").removeSuffix("__")}.logcat.txt"
-                shell("mkdir -p /sdcard/AEmulatorTests && logcat -d -v threadtime -t 3000 > /sdcard/AEmulatorTests/$name", step.timeoutMs)
+                shell("mkdir -p /sdcard/AEmulatorTests && logcat -d -v threadtime -t 3000 > /sdcard/AEmulatorTests/$name && test -s /sdcard/AEmulatorTests/$name", step.timeoutMs)
                     .let { it.first to (it.second + "\nLogcat: /sdcard/AEmulatorTests/$name") }
             }
         }
