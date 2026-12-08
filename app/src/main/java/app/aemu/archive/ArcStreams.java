@@ -23,6 +23,9 @@ import java.util.zip.InflaterInputStream;
  * JVM) the same stream comes from the Java libraries. Closing the result closes [in].
  */
 public final class ArcStreams {
+    /** Maximum dictionary memory accepted from untrusted LZMA/XZ headers, in KiB. */
+    private static final int MAX_CODEC_MEMORY_KIB = 160 * 1024;
+
     private ArcStreams() {}
 
     public static InputStream gzip(InputStream in) throws IOException { return open(NativeArc.GZIP, in); }
@@ -82,8 +85,8 @@ public final class ArcStreams {
             case NativeArc.GZIP: return new GZIPInputStream(i, 1 << 16);
             case NativeArc.ZLIB: return new InflaterInputStream(i, new Inflater(), 1 << 16);
             case NativeArc.DEFLATE: return new InflaterInputStream(i, new Inflater(true), 1 << 16);
-            case NativeArc.XZ: return new XZInputStream(i);
-            case NativeArc.LZMA: return new LZMAInputStream(i, -1); // -1: no memory limit (system images use big dictionaries)
+            case NativeArc.XZ: return new XZInputStream(i, MAX_CODEC_MEMORY_KIB);
+            case NativeArc.LZMA: return new LZMAInputStream(i, MAX_CODEC_MEMORY_KIB);
             case NativeArc.BZIP2: return new BZip2CompressorInputStream(i, true);
             case NativeArc.LZ4F: return new FramedLZ4CompressorInputStream(i, true);
             case NativeArc.LZ4L: return new Lz4LegacyInputStream(i);
