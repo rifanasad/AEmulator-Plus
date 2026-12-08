@@ -109,6 +109,10 @@ android {
     }
     buildFeatures { compose = true; buildConfig = true }
     lint { abortOnError = false; checkReleaseBuilds = false }
+    testOptions {
+        // Android framework stubs are not available in plain JVM tests; the policy tests only use pure Kotlin.
+        unitTests.isReturnDefaultValues = true
+    }
 }
 
 dependencies {
@@ -132,6 +136,9 @@ dependencies {
     implementation("org.anarres.lzo:lzo-commons:1.0.6")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    testImplementation(kotlin("test"))
+    // A real org.json instead of the throwing android.jar stubs, for the VmSettings JSON round-trip tests.
+    testImplementation("org.json:json:20240303")
 }
 
 tasks.named("preBuild") { dependsOn(copyLegalNotices) }
