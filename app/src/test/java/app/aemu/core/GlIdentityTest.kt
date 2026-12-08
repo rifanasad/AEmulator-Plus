@@ -3,10 +3,10 @@ package app.aemu.core
 import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
+import java.nio.file.Files
 
 class GlIdentityTest {
-    private val shim = File.createTempDir("glid").resolve(GlIdentity.LIB).apply {
-        parentFile?.mkdirs()
+    private val shim = File(Files.createTempDirectory("glid").toFile(), GlIdentity.LIB).apply {
         writeBytes(byteArrayOf(1))
         deleteOnExit()
     }
