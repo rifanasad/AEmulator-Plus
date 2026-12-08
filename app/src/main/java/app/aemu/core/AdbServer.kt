@@ -516,10 +516,10 @@ class AdbServer(private val vm: GuestVm) {
         val sd = Sdcard.hostDir(vm.paths)
         if (sd != null) for (pre in Sdcard.guestPaths(vm.img)) {
             val g = "/$pre"
-            if (p == g) return sd
-            if (p.startsWith("$g/")) return File(sd, p.removePrefix("$g/"))
+            if (p == g) return AdbSyncPathPolicy.resolveUnder(sd, "")
+            if (p.startsWith("$g/")) return AdbSyncPathPolicy.resolveUnder(sd, p.removePrefix("$g/"))
         }
-        return if (p == "/") vm.paths.root else File(vm.paths.root, p.removePrefix("/"))
+        return AdbSyncPathPolicy.resolveUnder(vm.paths.root, p.removePrefix("/"))
     }
 
     private fun sync(s: Stream) {
