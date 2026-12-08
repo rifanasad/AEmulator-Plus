@@ -35,6 +35,9 @@ internal object AdbAuth {
         return token
     }
 
+    fun normalizeKeys(values: Iterable<String>, limit: Int): List<String> =
+        values.mapNotNull(::canonicalPublicKey).distinct().take(limit.coerceIn(0, 32))
+
     fun publicKey(value: String): RSAPublicKey? {
         val token = canonicalPublicKey(value) ?: return null
         val blob = runCatching { Base64.getDecoder().decode(token) }.getOrNull() ?: return null
