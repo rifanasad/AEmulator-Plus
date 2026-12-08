@@ -26,13 +26,29 @@ open class Keeper : Service() {
             VmHost.shutdown(applicationContext)
             return START_NOT_STICKY
         }
-        val title = i?.getStringExtra("title") ?: "Android"
-        runCatching { startForeground(noteId(VmSlots.current()), note(this, title)) }
         if (i?.action == STOP) {
             runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
             stopSelf()
+            return START_NOT_STICKY
         }
-        return START_NOT_STICKY
+
+        val slot = VmSlots.current()
+        val restore = if (i == null) VmRecoveryRecordStore.read(applicationContext, slot) else null
+        if (i == null && restore == null) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val title = i?.getStringExtra("title") ?: restore?.title ?: "Android"
+        runCatching { startForeground(noteId(slot), note(this, title)) }
+
+        // Android recreates a START_STICKY foreground service with a null Intent after process death.
+        // Restore only a bounded cold-boot intent; never invent a disk snapshot or start a second writer.
+        if (i == null && !VmHost.recover(applicationContext)) {
+            runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        return START_STICKY
     }
 
     companion object {
@@ -65,9 +81,14 @@ open class Keeper : Service() {
                 .build()
         }
 
-        /** called inside a VM process: its own Keeper */
-        fun hold(ctx: Context, title: String) {
-            runCatching { ctx.startForegroundService(Intent(ctx, VmSlots.keeperClass(VmSlots.current())).putExtra("title", title)) }
+        /** called inside a VM process: persist its cold-boot intent before starting its own Keeper. */
+        fun hold(ctx: Context, title: String, imageId: String, recovery: Boolean = false, lowPower: Boolean = false) {
+            runCatching {
+                VmRecoveryRecordStore.saveRequest(ctx, VmSlots.current(), imageId, title, recovery, lowPower)
+                ctx.startForegroundService(
+                    Intent(ctx, VmSlots.keeperClass(VmSlots.current())).putExtra("title", title)
+                )
+            }.onFailure { android.util.Log.e("AEmulator", "Cannot persist VM restart intent", it) }
         }
 
         fun release(ctx: Context) {
