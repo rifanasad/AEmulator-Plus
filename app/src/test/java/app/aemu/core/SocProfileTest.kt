@@ -74,7 +74,8 @@ class SocProfileTest {
         assertEquals(4, Regex("(?m)^processor").findAll(r.cpuinfo).count())
         assertTrue(r.cpuinfo.contains("model name\t: Intel(R) Atom(TM) CPU  Z2580  @ 2.00GHz"))
         assertTrue(r.cpuinfo.contains("vendor_id\t: GenuineIntel"))
-        assertEquals(listOf(0, 0, 1, 1), Regex("core id\t\t: (\\d)").findAll(r.cpuinfo).map { it.groupValues[1].toInt() }.toList())
+        // Intel numbering: thread 0 of every core first, then the sibling threads
+        assertEquals(listOf(0, 1, 0, 1), Regex("core id\t\t: (\\d)").findAll(r.cpuinfo).map { it.groupValues[1].toInt() }.toList())
         assertFalse(r.cpuinfo.contains("Hardware"))
         assertFalse(r.cpuinfo.contains("asimd"))
         // no soc0 of an ARM SoC, and no ro.board.platform: an x86 firmware finds its libraries by its own

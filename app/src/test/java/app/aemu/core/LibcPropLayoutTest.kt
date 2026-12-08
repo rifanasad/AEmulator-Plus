@@ -12,7 +12,7 @@ import org.junit.Test
 
 class LibcPropLayoutTest {
     /** A minimal ELF32 i386 shared object holding the Android-x86 5.1 reader: `mov eax,[eax+0x80]`, `add eax,0x84`. */
-    private fun libc(): ByteArray = javaClass.getResourceAsStream("/libc-x86-serial80.so")!!.readBytes()
+    private fun libc(): ByteArray = java.io.File("src/test/resources/libc-x86-serial80.so").readBytes()
 
     @Test fun androidX86LibcReadsTheSerialAt0x80() {
         assertEquals(0x80, LibcPropLayout.serialOffset(libc()))
