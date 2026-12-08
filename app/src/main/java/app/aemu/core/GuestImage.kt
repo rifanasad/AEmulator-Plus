@@ -247,6 +247,9 @@ data class VmSettings(
     /** HDR types the display claims ([HdrSupport.id]); blank = none. */
     val hdr: String = "",
 ) {
+    fun withDeviceMapping(profile: DeviceMappingProfile): VmSettings =
+        profile.applyTo(this).copy(deviceMapping = profile)
+
     fun toJson(): JSONObject = JSONObject()
         .put("width", width).put("height", height).put("density", density)
         .put("gpu", gpu).put("hwui", hwui).put("jit", jit).put("fullDexopt", fullDexopt).put("fbHz", fbHz)
