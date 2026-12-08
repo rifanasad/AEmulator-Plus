@@ -10,7 +10,7 @@ import java.net.Socket
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.Semaphore
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
@@ -28,22 +28,34 @@ class AdbServer(private val vm: GuestVm) {
         private set
     private var server: ServerSocket? = null
     private val conns = ConcurrentHashMap.newKeySet<Socket>()
+    private val connectionSlots = Semaphore(AdbPacketPolicy.MAX_CONNECTIONS)
 
     val running get() = server != null
 
     fun start(): Boolean {
         if (server != null) return true
         for (p in 5555..5585 step 2) {
-            val s = runCatching { ServerSocket(p, 4, InetAddress.getByName("0.0.0.0")).apply { reuseAddress = true } }.getOrNull() ?: continue
+            val s = runCatching { ServerSocket(p, AdbPacketPolicy.MAX_CONNECTIONS, InetAddress.getLoopbackAddress()).apply { reuseAddress = true } }.getOrNull() ?: continue
             server = s; port = p
-            vm.log("adb: listening on ${addresses().joinToString { "$it:$p" }.ifEmpty { "port $p" }}")
+            vm.log("adb: listening on 127.0.0.1:$p (loopback only; LAN access disabled until ADB AUTH is implemented)")
             thread(name = "adb-accept", isDaemon = true) {
                 while (!s.isClosed) {
                     val c = runCatching { s.accept() }.getOrNull() ?: break
+                    if (!connectionSlots.tryAcquire()) {
+                        runCatching { c.close() }
+                        continue
+                    }
                     conns.add(c)
                     thread(name = "adb-conn", isDaemon = true) {
-                        runCatching { Conn(c).run() }.onFailure { if (!s.isClosed) vm.log("adb: ${it.message}") }
-                        conns.remove(c); runCatching { c.close() }
+                        try {
+                            runCatching { Conn(c).run() }.onFailure {
+                                if (!s.isClosed && it !is java.net.SocketTimeoutException) vm.log("adb: ${it.message}")
+                            }
+                        } finally {
+                            conns.remove(c)
+                            runCatching { c.close() }
+                            connectionSlots.release()
+                        }
                     }
                 }
             }
@@ -87,13 +99,23 @@ class AdbServer(private val vm: GuestVm) {
 
         fun run() {
             sock.tcpNoDelay = true
+            sock.soTimeout = AdbPacketPolicy.SOCKET_READ_TIMEOUT_MS
             while (true) {
                 val h = ByteArray(24)
                 if (!readFully(input, h)) break
                 val b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
                 val cmd = b.int; val a0 = b.int; val a1 = b.int; val len = b.int
+                val checksum = b.int; val magic = b.int
+                if (!AdbPacketPolicy.validHeader(cmd, len, magic)) {
+                    vm.log("adb: rejected malformed packet header")
+                    break
+                }
                 val data = ByteArray(len)
                 if (len > 0 && !readFully(input, data)) break
+                if (AdbPacketPolicy.checksum(data) != checksum) {
+                    vm.log("adb: rejected packet with invalid checksum")
+                    break
+                }
                 when (cmd) {
                     CNXN -> {
                         maxData = a1.coerceIn(4096, 1024 * 1024)
@@ -121,6 +143,11 @@ class AdbServer(private val vm: GuestVm) {
         }
 
         private fun open(remote: Int, service: String) {
+            if (service.toByteArray(Charsets.UTF_8).size > AdbPacketPolicy.MAX_SERVICE_NAME_BYTES ||
+                streams.size >= AdbPacketPolicy.MAX_STREAMS_PER_CONNECTION) {
+                send(CLSE, 0, remote)
+                return
+            }
             // the guest's adbd has not initialized (or the machine is stopping): refuse the stream, as an adbd that is not there yet would
             if (!vm.adbAvailable) {
                 vm.log("adb: $service refused, the guest's adbd is not up")
@@ -142,13 +169,19 @@ class AdbServer(private val vm: GuestVm) {
 
     /** One adb stream: incoming WRTE payloads as an InputStream, outgoing writes paced by the peer's OKAYs. */
     private class Stream(private val c: Conn, val local: Int, var remote: Int) {
-        private val q = LinkedBlockingQueue<ByteArray>()
+        private val q = ArrayBlockingQueue<ByteArray>(AdbPacketPolicy.MAX_QUEUED_PACKETS_PER_STREAM)
         private val window = Semaphore(1)
         @Volatile var closed = false
 
-        fun feed(d: ByteArray) { if (d.isNotEmpty()) q.put(d) }
+        fun feed(d: ByteArray) {
+            if (d.isNotEmpty() && !q.offer(d)) throw java.io.IOException("ADB stream input queue is full")
+        }
         fun acked(r: Int) { remote = r; window.release() }
-        fun closedByPeer() { closed = true; q.put(EMPTY); window.release(100) }
+        fun closedByPeer() {
+            closed = true
+            q.offer(EMPTY)
+            window.release(100)
+        }
 
         val inp = object : InputStream() {
             private var cur: ByteArray = EMPTY
@@ -332,6 +365,10 @@ class AdbServer(private val vm: GuestVm) {
             if (!readFully(i, h)) break
             val id = String(h, 0, 4, Charsets.ISO_8859_1)
             val len = le(h, 4)
+            if (!AdbPacketPolicy.validSyncArgumentLength(len)) {
+                vm.log("adb: rejected oversized or invalid sync argument")
+                return
+            }
             val arg = ByteArray(len).also { if (!readFully(i, it)) return }
             when (id) {
                 "STAT" -> {
@@ -362,6 +399,11 @@ class AdbServer(private val vm: GuestVm) {
                         if (!readFully(i, h)) { fo?.close(); return }
                         val cid = String(h, 0, 4, Charsets.ISO_8859_1); val n = le(h, 4)
                         if (cid == "DATA") {
+                            if (!AdbPacketPolicy.validSyncDataLength(n)) {
+                                fo?.close()
+                                vm.log("adb: rejected oversized sync DATA record")
+                                return
+                            }
                             val chunk = ByteArray(n); if (!readFully(i, chunk)) { fo?.close(); return }
                             if (fo != null && err == null) runCatching { fo.write(chunk) }.onFailure { err = it.message }
                         } else if (cid == "DONE") {
