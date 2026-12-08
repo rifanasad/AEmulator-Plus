@@ -183,9 +183,7 @@
     <string name="vs_ota_working">Установка OTA… %1$s</string>
     <string name="vs_ota_done">Обновлено до %1$s (изменено файлов: %2$d, добавлено: %3$d, удалено: %4$d).</string>
     <string name="vs_ota_failed">OTA не установлено: %1$s</string>
-    <string name="m_adb">ADB по сети</string>
     <string name="m_adb_enable">Включить</string>
-    <string name="m_adb_hint">Любой в этой Wi-Fi-сети получит root-доступ к прошивке. Выключайте в общественных сетях.</string>
     <string name="add_import">Импорт файла прошивки</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG, бэкапы TWRP и CWM</string>
     <string name="add_container">Новый контейнер</string>

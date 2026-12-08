@@ -202,14 +202,12 @@
     <string name="vs_ota_working">正在安裝 OTA… %1$s</string>
     <string name="vs_ota_done">已更新至 %1$s（修補 %2$d 個檔案、新增 %3$d 個、移除 %4$d 個）。</string>
     <string name="vs_ota_failed">OTA 未安裝：%1$s</string>
-    <string name="m_adb">網路 ADB</string>
     <string name="m_shell">ADB shell</string>
     <string name="m_shell_hint">韌體的 root shell。輸入指令（例如 ls /sdcard、getprop、pm list packages）。</string>
     <string name="m_shell_input">指令</string>
     <string name="m_shell_clear">清除</string>
     <string name="m_shell_ctrlc">Ctrl+C</string>
     <string name="m_adb_enable">啟用</string>
-    <string name="m_adb_hint">此 Wi-Fi 網路上的任何人都能取得韌體的 root shell。在公共網路上請將其關閉。</string>
     <string name="add_import">匯入韌體檔案</string>
     <string name="add_import_sub">ZIP、TAR/MD5、IMG、TWRP 與 CWM 備份</string>
     <string name="add_container">新增容器</string>

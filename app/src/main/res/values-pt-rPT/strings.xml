@@ -154,9 +154,7 @@
     <string name="vs_recovery_sub">Reinicie nele através do menu ⋮. Um recovery.img do TWRP, OrangeFox ou CWM pode substituí-lo.</string>
     <string name="vs_recovery_install">Instalar…</string>
     <string name="vs_recovery_failed">Não é uma imagem de recovery</string>
-    <string name="m_adb">ADB através da rede</string>
     <string name="m_adb_enable">Ativar</string>
-    <string name="m_adb_hint">Qualquer pessoa nesta rede Wi-Fi obtém uma shell root do firmware. Desative em redes públicas.</string>
     <string name="add_import">Importar um ficheiro de firmware</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG — qualquer ROM de origem ou personalizada</string>
     <string name="add_container">Novo contentor</string>

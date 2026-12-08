@@ -202,14 +202,12 @@
     <string name="vs_ota_working">กำลังติดตั้ง OTA… %1$s</string>
     <string name="vs_ota_done">อัปเดตเป็น %1$s แล้ว (แพตช์ %2$d ไฟล์ เพิ่ม %3$d ลบ %4$d)</string>
     <string name="vs_ota_failed">ไม่ได้ติดตั้ง OTA: %1$s</string>
-    <string name="m_adb">ADB ผ่านเครือข่าย</string>
     <string name="m_shell">เชลล์ ADB</string>
     <string name="m_shell_hint">เชลล์ root ของเฟิร์มแวร์ พิมพ์คำสั่ง (เช่น ls /sdcard, getprop, pm list packages)</string>
     <string name="m_shell_input">คำสั่ง</string>
     <string name="m_shell_clear">ล้าง</string>
     <string name="m_shell_ctrlc">Ctrl+C</string>
     <string name="m_adb_enable">เปิดใช้</string>
-    <string name="m_adb_hint">ทุกคนในเครือข่าย Wi-Fi นี้จะได้เชลล์ root ของเฟิร์มแวร์ ปิดไว้เมื่ออยู่บนเครือข่ายสาธารณะ</string>
     <string name="add_import">นำเข้าไฟล์เฟิร์มแวร์</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG, ข้อมูลสำรอง TWRP และ CWM</string>
     <string name="add_container">คอนเทนเนอร์ใหม่</string>

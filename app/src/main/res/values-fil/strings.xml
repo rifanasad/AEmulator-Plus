@@ -202,14 +202,12 @@
     <string name="vs_ota_working">Ini-install ang OTA… %1$s</string>
     <string name="vs_ota_done">Na-update sa %1$s (%2$d file ang na-patch, %3$d ang idinagdag, %4$d ang inalis).</string>
     <string name="vs_ota_failed">Hindi na-install ang OTA: %1$s</string>
-    <string name="m_adb">ADB sa network</string>
     <string name="m_shell">ADB shell</string>
     <string name="m_shell_hint">Root shell ng firmware. Mag-type ng command (hal. ls /sdcard, getprop, pm list packages).</string>
     <string name="m_shell_input">Command</string>
     <string name="m_shell_clear">I-clear</string>
     <string name="m_shell_ctrlc">Ctrl+C</string>
     <string name="m_adb_enable">I-enable</string>
-    <string name="m_adb_hint">Ang sinumang nasa Wi-Fi network na ito ay makakakuha ng root shell ng firmware. I-off ito sa mga pampublikong network.</string>
     <string name="add_import">I-import ang firmware file</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG, mga backup ng TWRP at CWM</string>
     <string name="add_container">Bagong container</string>

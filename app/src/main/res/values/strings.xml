@@ -262,14 +262,14 @@
     <string name="vs_ota_working">Installing the OTA… %1$s</string>
     <string name="vs_ota_done">Updated to %1$s (%2$d files patched, %3$d added, %4$d removed).</string>
     <string name="vs_ota_failed">Failed to install the OTA: %1$s</string>
-    <string name="m_adb">ADB over network</string>
+    <string name="m_adb">ADB endpoint</string>
     <string name="m_shell">ADB shell</string>
     <string name="m_shell_hint">Root shell of the firmware. Type a command (e.g. ls /sdcard, getprop, pm list packages).</string>
     <string name="m_shell_input">Command</string>
     <string name="m_shell_clear">Clear</string>
     <string name="m_shell_ctrlc">Ctrl+C</string>
     <string name="m_adb_enable">Enable</string>
-    <string name="m_adb_hint">Anyone on this Wi-Fi network gets a root shell of the firmware. Switch it off on public networks.</string>
+    <string name="m_adb_hint">ADB listens on this device only; Wi-Fi/LAN access is disabled. It has no host authentication yet, so other apps on this phone may still reach it while enabled. Enable only while using authorized USB forwarding, then turn it off.</string>
     <string name="add_import">Import firmware file</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG, TWRP &amp; CWM backups</string>
     <string name="add_container">New container</string>

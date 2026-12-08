@@ -153,9 +153,7 @@
     <string name="vs_recovery_sub">⋮ menüsünden yeniden başlatın. TWRP, OrangeFox veya CWM recovery.img yüklenebilir.</string>
     <string name="vs_recovery_install">Yükle…</string>
     <string name="vs_recovery_failed">Bu bir recovery imajı değil</string>
-    <string name="m_adb">Ağ üzerinden ADB</string>
     <string name="m_adb_enable">Etkinleştir</string>
-    <string name="m_adb_hint">Bu Wi-Fi ağındaki herkes yazılımın root kabuğuna erişir. Herkese açık ağlarda kapatın.</string>
     <string name="add_import">Yazılım dosyası içe aktar</string>
     <string name="add_import_sub">ZIP, TAR/MD5, IMG — her stok veya özel ROM</string>
     <string name="add_container">Yeni kapsayıcı</string>
