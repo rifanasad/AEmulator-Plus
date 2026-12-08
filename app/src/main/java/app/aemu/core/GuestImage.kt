@@ -270,7 +270,9 @@ data class VmSettings(
         .put("camera", camera)
         .put("microphone", microphone)
         .put("bluetooth", bluetooth)
-        .put("deviceMapping", deviceMapping.toJson())
+        // Keep legacy constructor callers (camera=true, microphone=true, wifi=true, etc.)
+        // consistent with the explicit mapping profile when no profile was selected.
+        .put("deviceMapping", (if (deviceMapping == DeviceMappingProfile()) DeviceMappingProfile.fromLegacy(this) else deviceMapping).toJson())
         .put("sfTombstone", sfTombstone)
         .put("magisk", magisk)
         .put("motionSensors", motionSensors).put("disableSensors", disableSensors).put("guestNavBar", guestNavBar).put("gyroLock", gyroLock).put("hostResolution", hostResolution).put("skinResolution", skinResolution)
