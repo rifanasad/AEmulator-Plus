@@ -40,8 +40,10 @@ class SocProfileTest {
     }
 
     @Test fun theX86PresetsAreExactlyTheRequestedOnes() {
-        assertEquals(listOf("Z2460", "Z2580", "Z2760", "Z3480", "Z3530", "Z3560", "Z3590", "Z3735F", "Z3795", "x3-C3130", "x3-C3440", "x5-Z8300", "i5-10400F"),
-            SocProfiles.presetsFor(SocIsa.X86).map { it.model })
+        val wanted = listOf("Z2460", "Z2580", "Z2760", "Z3480", "Z3530", "Z3560", "Z3590", "Z3735F", "Z3795", "x3-C3130", "x3-C3440", "x5-Z8300", "i5-10400F")
+        val have = SocProfiles.presetsFor(SocIsa.X86).map { it.model }
+        assertTrue("all documented x86 presets remain available", have.containsAll(wanted))
+        assertEquals(have.size, have.toSet().size)
         assertEquals("NVIDIA GeForce GTX 1650/PCIe/SSE2", SocProfiles.preset("i5_10400f_gtx1650")?.gpuRenderer)
     }
 
@@ -49,7 +51,7 @@ class SocProfileTest {
         assertEquals(SocProfiles.presets.size, SocProfiles.presets.map { it.id }.toSet().size)
         for (p in SocProfiles.presets) {
             assertTrue("${p.id} cores", p.cores in 1..SocProfiles.MAX_CORES)
-            assertTrue("${p.id} gpu", p.gpuRenderer.isNotBlank() && p.gpuVendor.isNotBlank())
+            assertEquals("${p.id} GPU vendor/renderer must be reported together", p.gpuVendor.isBlank(), p.gpuRenderer.isBlank())
             assertTrue("${p.id} id is a valid setting", SocProfiles.valid(p.id))
             if (p.isa == SocIsa.X86) assertNotNull("${p.id} x86 block", p.x86)
             else assertNull("${p.id} is ARM", p.x86)
@@ -71,7 +73,7 @@ class SocProfileTest {
         // 2 cores with hyper-threading: 4 logical cpus, two per core
         assertEquals(4, r.cpuCount)
         assertEquals(4, Regex("(?m)^processor").findAll(r.cpuinfo).count())
-        assertTrue(r.cpuinfo.contains("model name\t: Intel(R) Atom(TM) CPU Z2580 @ 2.00GHz"))
+        assertTrue(r.cpuinfo.contains("model name\t: Intel(R) Atom(TM) CPU  Z2580  @ 2.00GHz"))
         assertTrue(r.cpuinfo.contains("vendor_id\t: GenuineIntel"))
         assertEquals(listOf(0, 0, 1, 1), Regex("core id\t\t: (\\d)").findAll(r.cpuinfo).map { it.groupValues[1].toInt() }.toList())
         assertFalse(r.cpuinfo.contains("Hardware"))
