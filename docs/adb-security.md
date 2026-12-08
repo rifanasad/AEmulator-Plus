@@ -24,7 +24,7 @@ The selected local port must match the port reported by AEmulator.
 
 The wire parser rejects negative and oversized packet lengths and invalid ADB command
 magic before allocating packet payloads. It verifies payload checksums, applies socket
-read timeouts, caps concurrent client connections and streams, and uses bounded
+an initial-handshake read timeout (established transports are not disconnected merely for being idle), caps concurrent client connections and streams, and uses bounded
 per-stream input queues. The nested sync protocol independently validates path/argument
 and file-data lengths before allocating buffers.
 
