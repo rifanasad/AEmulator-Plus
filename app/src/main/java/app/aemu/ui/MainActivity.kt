@@ -59,6 +59,8 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
@@ -240,6 +242,9 @@ fun Library(model: LibraryModel) {
     var addMenu by remember { mutableStateOf(false) }
     var library by remember { mutableStateOf(false) }
     var containerFrom by remember { mutableStateOf<GuestImage?>(null) }
+    // Added 2026-12-08: search over the library (LibrarySearch); the magnifier in the top bar opens the field
+    var searchOpen by remember { mutableStateOf(false) }
+    var query by remember { mutableStateOf("") }
     // 3D library is an opt-in app setting; re-read it when returning from Settings
     var view3d by remember { mutableStateOf(AppPrefs.library3d(ctx)) }
     // new grid home (default) or the classic list; also re-read on return from Settings
@@ -259,7 +264,11 @@ fun Library(model: LibraryModel) {
     arranger.systemsFirst = !newHome
     val drag = remember { LibraryDragState() }
     val dragKey = drag.key
-    val rows = arranger.rows(collapse = if (dragKey != null && arranger.layout().isFolder(dragKey)) dragKey else null)
+    val allRows = arranger.rows(collapse = if (dragKey != null && arranger.layout().isFolder(dragKey)) dragKey else null)
+    // Added 2026-12-08: the search narrows the rows themselves (folders without a match disappear), while the arrangement
+    // and the full image list stay untouched, so a drag or a save can never write a filtered layout to disk
+    val words = remember(query) { LibrarySearch.words(query) }
+    val rows = LibrarySearch.filterRows(allRows, words)
     val haptic = LocalHapticFeedback.current
     val folderEdge = MaterialTheme.colorScheme.secondary.copy(alpha = 0.55f)
     var moveFor by remember { mutableStateOf<GuestImage?>(null) }
@@ -329,6 +338,10 @@ fun Library(model: LibraryModel) {
             LargeFlexibleTopAppBar(
                 title = { SunsetTitle() },
                 actions = {
+                    // Added 2026-12-08: search in the library; the same button closes it and clears the query
+                    IconButton(onClick = { if (searchOpen) { searchOpen = false; query = "" } else searchOpen = true }) {
+                        Icon(Icons.Rounded.Search, stringResource(R.string.search_library))
+                    }
                     IconButton(onClick = { ctx.startActivity(Intent(ctx, RomCatalogActivity::class.java)) }) {
                         Icon(Icons.Rounded.List, stringResource(R.string.catalog_title))
                     }
@@ -359,12 +372,17 @@ fun Library(model: LibraryModel) {
             androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
                 state = gridState,
                 columns = androidx.compose.foundation.lazy.grid.GridCells.Adaptive(148.dp),
-                modifier = Modifier.fillMaxSize().padding(pad)
-                    .libraryDragGesture(controller) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                modifier = Modifier.fillMaxSize().padding(pad).then(
+                    // a filtered list has no stable positions: dragging it would write a half list to the arrangement
+                    if (words.isEmpty()) Modifier.libraryDragGesture(controller) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) } else Modifier
+                ),
                 contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 120.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (searchOpen) item(span = full) {
+                    LibrarySearchField(query, onQuery = { query = it }, onClose = { searchOpen = false; query = "" })
+                }
                 item(span = full) { StorageAccessCard() }
                 item(span = full) {
                     AnimatedVisibility(imp.active || imp.error != null || imp.done != null) {
@@ -405,12 +423,14 @@ fun Library(model: LibraryModel) {
                         }
                     }
                 }
+                if (words.isNotEmpty() && rows.isEmpty() && !imp.active) item(span = full) { LibrarySearchEmpty(query) }
             }
         } else {
             Box(Modifier.fillMaxSize().padding(pad)) {
                 if (images.isEmpty() && !imp.active) EmptyState(onHelp = { help = true })
                 if (view3d && images.isNotEmpty()) Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, bottom = 120.dp)) {
+                    if (searchOpen) LibrarySearchField(query, onQuery = { query = it }, onClose = { searchOpen = false; query = "" })
                     StorageAccessCard()
                     if (!imp.active) FirmwareFolderCard(onImport = { f -> model.import(android.net.Uri.fromFile(f)) })
                     AnimatedVisibility(imp.active || imp.error != null || imp.done != null) {
@@ -420,8 +440,10 @@ fun Library(model: LibraryModel) {
                     }
                     // imported firmwares first, then the containers made from them; remembered so the carousel is not
                     // handed a new list on every progress tick of a running import
-                    val ordered = remember(images) { images.filter { it.baseId.isEmpty() } + images.filter { it.baseId.isNotEmpty() } }
-                    Library3D(
+                    val shown = LibrarySearch.filterImages(images, words)
+                    val ordered = remember(shown) { shown.filter { it.baseId.isEmpty() } + shown.filter { it.baseId.isNotEmpty() } }
+                    if (words.isNotEmpty() && ordered.isEmpty()) LibrarySearchEmpty(query)
+                    else Library3D(
                         ordered,
                         activeVmIds,
                         baseNameOf = { img -> images.firstOrNull { it.id == img.baseId }?.name },
@@ -452,10 +474,13 @@ fun Library(model: LibraryModel) {
                     LazyColumn(
                         state = listState,
                         flingBehavior = fling,
-                        modifier = Modifier.fillMaxSize().clipToBounds()
-                            .libraryDragGesture(controller) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) },
+                        modifier = Modifier.fillMaxSize().clipToBounds().then(
+                            // a filtered list has no stable positions: dragging it would write a half list to the arrangement
+                            if (words.isEmpty()) Modifier.libraryDragGesture(controller) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) } else Modifier
+                        ),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 120.dp),
                     ) {
+                        if (searchOpen) item { LibrarySearchField(query, onQuery = { query = it }, onClose = { searchOpen = false; query = "" }) }
                         item { StorageAccessCard() }
                         item { if (!imp.active) FirmwareFolderCard(onImport = { f -> model.import(android.net.Uri.fromFile(f)) }) }
                         item {

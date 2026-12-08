@@ -376,3 +376,13 @@ is the same as before. Nothing was run on a device or in qemu.
   adds the same profile as the first chip of the classic list and wires both to `LibraryModel.updateSettings` with a
   toast (`vs_perf_applied` in English and Indonesian). See `docs/performance-profiles.md`.
 - No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-08: search over the library
+
+- `ui/LibrarySearch.kt` (new): `words` / `matches` / `filterRows` / `filterImages` — every query word must appear in
+  the machine's name, `displayVersion` (version, API, build id), skin, brand or model; folders without a match are
+  dropped. `LibrarySearchField` and `LibrarySearchEmpty` are the composables, strings `search_library` and
+  `search_nothing` in English and Indonesian. Covered by `ui/LibrarySearchTest`.
+- `ui/MainActivity.kt`: magnifier toggle in the top bar, the field in the grid, classic list and 3D layouts, and a drag
+  guard while a query is active so the saved arrangement can never be written from a filtered list.
+- Docs: `docs/library-search.md`. No native binary was rebuilt and nothing was run on a device for this entry.
