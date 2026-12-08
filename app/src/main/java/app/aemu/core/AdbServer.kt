@@ -85,6 +85,8 @@ class AdbServer(private val vm: GuestVm) {
     /** The saved choice for this VM (the image file, not [GuestVm.settings], which was read when the VM object was made). */
     fun savedEnabled(): Boolean = runCatching { ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbNet }.getOrNull() ?: false
 
+    fun hostKeyFingerprint(value: String): String = AdbAuth.fingerprint(value)
+
     fun trustedHostKeys(): List<String> =
         runCatching { ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbTrustedKeys.orEmpty() }.getOrDefault(emptyList())
 
