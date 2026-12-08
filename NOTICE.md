@@ -366,3 +366,13 @@ is the same as before. Nothing was run on a device or in qemu.
   vanished processes, several roots) and the freeze/thaw policy (parents first, self excluded, dead pids, idempotence,
   settings round trip) run on the JVM with a fake signal, so CI covers them without a device.
 - See `docs/pause-when-hidden.md`. No native binary was rebuilt and nothing was run on a device or in qemu for this entry.
+
+## 2026-12-08: performance profile badge on library cards
+
+- `core/PerfProfile.kt`: `next(settings)` — the profile a tap on a card's badge applies (Eco → Balanced → Turbo, Eco for
+  a custom mix). Covered by `PerfProfileTest`.
+- `ui/PerfLabel.kt` (new): the shared card label (`perfProfileLabel`), no chip for a custom mix. `ui/Home.kt`
+  (`MachineCard`) draws a translucent badge over the grid card's bottom-left corner; `ui/MainActivity.kt` (`ImageCard`)
+  adds the same profile as the first chip of the classic list and wires both to `LibraryModel.updateSettings` with a
+  toast (`vs_perf_applied` in English and Indonesian). See `docs/performance-profiles.md`.
+- No native binary was rebuilt and nothing was run on a device for this entry.

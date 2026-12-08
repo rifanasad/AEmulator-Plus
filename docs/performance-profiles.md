@@ -38,3 +38,15 @@ aggressive memory killer) makes a phone hot and slow.
 - `app/src/test/java/app/aemu/core/PerfProfileTest.kt` — round-trip, battery/
   performance intent, unrelated-settings preservation and recommendation tests,
   run by the `JVM unit tests` CI job.
+
+## On the library card
+
+The profile a machine currently follows is shown on its card: a badge on the bottom-left of the grid card
+(`MachineCard`) and a chip in the row of chips of the classic list (`ImageCard`). A **custom** mix shows nothing, so a
+card only carries a profile when one really matches.
+
+Tapping the badge cycles **Eco → Balanced → Turbo → Eco** (`PerfProfile.next`) and applies the profile at once, with a
+short toast naming it (`vs_perf_applied`). A custom mix starts at Eco, the cool end. The tap goes through the same
+`LibraryModel.updateSettings` path as the settings sheet, so the folder-share marker and the emulated Wi-Fi state are
+updated exactly as they are when the sheet is saved. Settings that apply at the next full boot keep that rule; the
+library badge reflects the stored settings, not the running machine.

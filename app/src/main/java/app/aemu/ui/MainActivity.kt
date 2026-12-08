@@ -111,6 +111,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.aemu.core.GuestImage
+import app.aemu.core.PerfProfile
 import app.aemu.AppPrefs
 import app.aemu.R
 import androidx.compose.ui.res.stringResource
@@ -273,6 +274,19 @@ fun Library(model: LibraryModel) {
     }
     fun deleteFolder(id: String) { arranger.update(arranger.layout().deleteFolder(id)); arranger.commit() }
 
+    // Added for AEmulator Plus (2026-12-08): the profile badge on a card cycles Eco → Balanced → Turbo and a toast says
+    // which one was applied, so a machine can be tuned from the library without opening its settings.
+    val profileNames = mapOf(
+        PerfProfile.Mode.ECO to stringResource(R.string.vs_perf_eco),
+        PerfProfile.Mode.BALANCED to stringResource(R.string.vs_perf_balanced),
+        PerfProfile.Mode.TURBO to stringResource(R.string.vs_perf_turbo),
+    )
+    fun applyProfile(img: GuestImage) {
+        val mode = PerfProfile.next(img.settings)
+        model.updateSettings(img, PerfProfile.apply(img.settings, mode))
+        android.widget.Toast.makeText(ctx, ctx.getString(R.string.vs_perf_applied, profileNames[mode]), android.widget.Toast.LENGTH_SHORT).show()
+    }
+
     val scope = rememberCoroutineScope()
     var updateState by remember { mutableStateOf<UpdateState>(UpdateState.Idle) }
     var downloadJob by remember { mutableStateOf<Job?>(null) }
@@ -386,6 +400,7 @@ fun Library(model: LibraryModel) {
                                 onReset = { resetFor = img },
                                 onDelete = { deleteFor = img },
                                 onMoveToFolder = { moveFor = img },
+                                onProfile = { applyProfile(img) },
                             )
                         }
                     }
@@ -480,6 +495,7 @@ fun Library(model: LibraryModel) {
                                             onRename = { renameFor = img },
                                             onDelete = { deleteFor = img },
                                             onMoveToFolder = { moveFor = img },
+                                            onProfile = { applyProfile(img) },
                                             baseName = images.firstOrNull { it.id == img.baseId }?.name,
                                             active = img.id in activeVmIds,
                                             modifier = if (row.folderId != null) Modifier.border(2.dp, folderEdge, MaterialTheme.shapes.large) else Modifier,
@@ -890,7 +906,7 @@ private fun ImportCard(s: ImportState, onCancel: () -> Unit, onDismiss: () -> Un
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ImageCard(img: GuestImage, onStart: () -> Unit, onSettings: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onMoveToFolder: () -> Unit, baseName: String? = null, active: Boolean = false, modifier: Modifier = Modifier) {
+private fun ImageCard(img: GuestImage, onStart: () -> Unit, onSettings: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onMoveToFolder: () -> Unit, baseName: String? = null, active: Boolean = false, modifier: Modifier = Modifier, onProfile: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     val lowPowerLabel = stringResource(R.string.lpm_start)
     Card(modifier = modifier, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -909,6 +925,11 @@ private fun ImageCard(img: GuestImage, onStart: () -> Unit, onSettings: () -> Un
             }
             Spacer(Modifier.height(10.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Added 2026-12-08: the machine's performance profile; tapping it applies the next one (PerfProfile.next)
+                val profileLabel = perfProfileLabel(PerfProfile.detect(img.settings))
+                if (profileLabel != null && onProfile != null) {
+                    AssistChip(onClick = { onProfile.invoke() }, label = { Text(profileLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) })
+                }
                 AssistChip(onClick = {}, label = { Text(LibraryLabels.compactSkin(img.skin), maxLines = 1, overflow = TextOverflow.Ellipsis) })
 
                 AssistChip(onClick = {}, label = { Text("${img.settings.width}×${img.settings.height}", maxLines = 1, overflow = TextOverflow.Ellipsis) })

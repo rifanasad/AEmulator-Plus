@@ -71,4 +71,12 @@ class PerfProfileTest {
         assertNull(PerfProfile.Mode.parse(""))
         assertNull(PerfProfile.Mode.parse(null))
     }
+
+    @Test fun nextCyclesThroughTheProfilesAndStartsAtEcoForACustomMix() {
+        assertEquals(PerfProfile.Mode.BALANCED, PerfProfile.next(PerfProfile.apply(VmSettings(), PerfProfile.Mode.ECO)))
+        assertEquals(PerfProfile.Mode.TURBO, PerfProfile.next(PerfProfile.apply(VmSettings(), PerfProfile.Mode.BALANCED)))
+        assertEquals(PerfProfile.Mode.ECO, PerfProfile.next(PerfProfile.apply(VmSettings(), PerfProfile.Mode.TURBO)))
+        // a custom mix has no place in the cycle: the first tap starts it at the cool end
+        assertEquals(PerfProfile.Mode.ECO, PerfProfile.next(VmSettings(touchHz = 77)))
+    }
 }

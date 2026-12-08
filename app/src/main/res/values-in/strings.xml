@@ -635,6 +635,7 @@
     <string name="vs_perf_turbo_sub">Refresh rate maksimum ponsel, sentuhan 120 Hz, kompilasi AOT penuh, dan pemulihan memori longgar. Terbaik di ponsel kencang.</string>
     <string name="vs_perf_custom">Kustom</string>
     <string name="vs_perf_custom_sub">Sakelar di bawah ini campuran kustom, jadi tidak ada profil yang diterapkan. Pilih satu untuk mengatur ulang.</string>
+    <string name="vs_perf_applied">Profil performa: %1$s</string>
     <string name="vs_perf_recommended">Disarankan untuk ponsel ini: %1$s</string>
     <string name="vs_sec_memory">Memori</string>
     <string name="vs_sec_os_behavior">Perilaku OS</string>

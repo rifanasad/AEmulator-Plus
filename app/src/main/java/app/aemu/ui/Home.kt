@@ -7,6 +7,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -125,6 +126,8 @@ fun MachineCard(
     onDelete: () -> Unit,
     onMoveToFolder: (() -> Unit)? = null,
     active: Boolean = false,
+    /** Added 2026-12-08: tapping the profile badge cycles Eco → Balanced → Turbo (null = a read-only caller). */
+    onProfile: (() -> Unit)? = null,
 ) {
     val ctx = LocalContext.current
     val press = remember { MutableInteractionSource() }
@@ -174,6 +177,20 @@ fun MachineCard(
                 colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = skinColors(img).last()),
                 modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(44.dp),
             ) { Icon(Icons.Rounded.PlayArrow, stringResource(if (active) R.string.open_vm else R.string.start)) }
+            // Added 2026-12-08: the machine's performance profile, tappable to cycle to the next one (see PerfProfile.next).
+            // A custom mix has no profile, so no badge is drawn at all.
+            val profileLabel = perfProfileLabel(app.aemu.core.PerfProfile.detect(img.settings))
+            if (profileLabel != null) Surface(
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.2f),
+                contentColor = Color.White,
+                modifier = Modifier.align(Alignment.BottomStart).padding(12.dp)
+                    .clip(CircleShape)
+                    .clickable(enabled = onProfile != null) { onProfile?.invoke() },
+            ) {
+                Text(profileLabel, style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
+            }
             // a machine that runs in the background (its tab was minimized): a green dot, the button opens it
             if (active) Box(Modifier.align(Alignment.TopStart).padding(12.dp).size(10.dp).background(Color(0xFF4CAF50), CircleShape))
         }

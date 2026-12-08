@@ -85,6 +85,17 @@ object PerfProfile {
     fun detect(s: VmSettings): Mode? = Mode.entries.firstOrNull { matches(s, it) }
 
     /**
+     * The profile a tap on a machine's profile chip applies: the next of Eco → Balanced → Turbo, and Eco for a custom
+     * mix (a custom setup has no place in the cycle, so the first tap starts it at the cool end).
+     */
+    fun next(s: VmSettings): Mode = when (detect(s)) {
+        Mode.ECO -> Mode.BALANCED
+        Mode.BALANCED -> Mode.TURBO
+        Mode.TURBO -> Mode.ECO
+        null -> Mode.ECO
+    }
+
+    /**
      * The profile to suggest for a phone with [hostMb] of RAM and [cores] CPUs. Unknown (0) values fall back to
      * [Mode.BALANCED]; a phone with less than 4 GB is offered [Mode.ECO] and one with 8 GB and 8 cores [Mode.TURBO].
      */
