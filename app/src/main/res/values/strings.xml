@@ -283,7 +283,7 @@
     <string name="m_test_plan_saved">Plan saved for this VM.</string>
     <string name="m_test_plan_invalid">Invalid test plan.</string>
     <string name="m_test_plan_starting">Starting %1$s (%2$d steps)</string>
-    <string name="m_test_plan_step">Iteration %1$d — %2$s</string>
+    <string name="m_test_plan_step">Iteration %1$d - %2$s</string>
     <string name="m_test_plan_running">Test plan running…</string>
     <string name="m_test_plan_cancel_requested">Cancellation requested; current command will finish or time out.</string>
     <string name="m_test_plan_failed">Test plan failed.</string>
