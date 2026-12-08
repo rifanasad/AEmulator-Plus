@@ -24,7 +24,7 @@ internal object AdbAuth {
     private const val EXPONENT_OFFSET = MODULUS_OFFSET + RSA_BYTES
 
     fun canonicalPublicKey(value: String): String? {
-        val token = value.trim().substringBefore(Regex("\\s"))
+        val token = value.trim().split(Regex("\\s+"), limit = 2).firstOrNull().orEmpty()
         if (token.isEmpty() || token.length > 2048) return null
         val blob = runCatching { Base64.getDecoder().decode(token) }.getOrNull() ?: return null
         if (blob.size != STRUCT_BYTES || readLe32(blob, 0) != RSA_WORDS.toLong()) return null
