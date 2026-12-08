@@ -88,7 +88,8 @@ internal class GuestLocationBridge(
      */
     fun stop() {
         running.set(false)
-        visible.set(false)
+        // Keep the host-window visibility bit: a user can stop and reboot this same VM
+        // while its activity remains resumed, without another onResume callback.
         runCatching { manager?.removeUpdates(listener) }
         updatesRegistered = false
         val removeProviders = providersReady
