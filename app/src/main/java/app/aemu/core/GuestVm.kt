@@ -249,16 +249,16 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     val audio = AudioOut(paths, ::log, if (img.api < 14) 44100 else AudioOut.RATE,
         if (TreeFixer.isMtkAudio(paths.root)) "dev/aemu_pcm" else "dev/eac")
     /** CDMA modem or GSM, decided once per start: the modem and the guest's telephony properties must agree */
-    private val cdmaPlan = CdmaMode.plan(img.settings, img.api, paths)
+    private val cdmaPlan = CdmaMode.plan(settings, img.api, paths)
     private fun newRil(sim: SimCard, slot: Int) = RilStub(
-        paths, ::log, img.settings.imei.ifBlank { VmSettings.DEFAULT_IMEI }, img.api,
-        VmSettings.cleanBaseband(img.settings.baseband).ifBlank { VmSettings.defaultBaseband(img.api) },
-        img.settings.networkType, sim, cdmaPlan.cdma, cdmaPlan.lteOnCdma,
+        paths, ::log, settings.imei.ifBlank { VmSettings.DEFAULT_IMEI }, img.api,
+        VmSettings.cleanBaseband(settings.baseband).ifBlank { VmSettings.defaultBaseband(img.api) },
+        settings.networkType, sim, cdmaPlan.cdma, cdmaPlan.lteOnCdma,
         modernHal = slot == 0 && NetworkType.modernHalAvailable(ctx, img) && !isPure32Tree(paths.root),
         slot = slot
     )
-    val ril = newRil(img.settings.sim, 0)
-    private val secondaryRil = if (img.settings.dualSim && img.api in 19..25) newRil(img.settings.sim2, 1) else null
+    val ril = newRil(settings.sim, 0)
+    private val secondaryRil = if (settings.dualSim && settings.radio && img.api in 19..25) newRil(settings.sim2, 1) else null
     // vold speaks the 6.0 volume protocol when the tree is 6.0 inside, whatever API a preview build reports
     // Added for AEmulator Plus (2026-11-30): MountService 4.x looks every volume vold reports up in the firmware's storage_list.xml and
     // calls volume.getPath() on the result without a null check (NPE in updatePublicVolumeState, "FATAL EXCEPTION IN SYSTEM PROCESS:
