@@ -6,6 +6,9 @@
 
 **Emulate almost any Android firmware — HTC Sense, TouchWiz, MIUI, AOSP — on a modern phone.** A fork of [AEmulator](https://github.com/uxazu/AEmulator) with more features and fixes.
 
+[![Android CI](https://github.com/rifanasad/AEmulator-Plus/actions/workflows/android-ci.yml/badge.svg)](https://github.com/rifanasad/AEmulator-Plus/actions/workflows/android-ci.yml)
+[![Release](https://github.com/rifanasad/AEmulator-Plus/actions/workflows/release.yml/badge.svg)](https://github.com/rifanasad/AEmulator-Plus/actions/workflows/release.yml)
+
 **🇬🇧 English** · [🇷🇺 Русский](docs/i18n/README.ru.md) · [🇺🇦 Українська](docs/i18n/README.uk.md) · [🇩🇪 Deutsch](docs/i18n/README.de.md) · [🇫🇷 Français](docs/i18n/README.fr.md) · [🇪🇸 Español](docs/i18n/README.es.md) · [🇧🇷 Português](docs/i18n/README.pt-BR.md) · [🇮🇹 Italiano](docs/i18n/README.it.md) · [🇵🇱 Polski](docs/i18n/README.pl.md) · [🇹🇷 Türkçe](docs/i18n/README.tr.md) · [🇸🇦 العربية](docs/i18n/README.ar.md) · [🇮🇷 فارسی](docs/i18n/README.fa.md) · [🇮🇳 हिन्दी](docs/i18n/README.hi.md) · [🇮🇩 Indonesia](docs/i18n/README.id.md) · [🇻🇳 Tiếng Việt](docs/i18n/README.vi.md) · [🇨🇳 简体中文](docs/i18n/README.zh-CN.md) · [🇯🇵 日本語](docs/i18n/README.ja.md) · [🇰🇷 한국어](docs/i18n/README.ko.md)
 
 </div>
@@ -21,6 +24,8 @@ AEmulator Plus boots a real Android 1.0–17 system image straight from a firmwa
 - Hardware graphics through the GL bridge, sound, touch and multitouch, network with a modern TLS proxy
 - Shared memory-card folder for APKs, music and photos
 - **VM screen themes and theme editor**: the navigation bar and the frame around the guest screen follow a theme — Original, Sunset, Gingerbread 2.x, Honeycomb 3.x, Holo 4.x or Lollipop 5.x — or your own, made in an editor with a live preview (key shapes and size, bar/key/pressed/frame colours, glow and halo, floating or flat bar, frame picture, rounded screen corners). Themes can be shared as `.aetheme` files. App settings › Appearance › VM screen theme.
+- **Performance profiles**: one tap sets the guest refresh rate, touch report rate, ART compilation and host memory rule — **Eco** (30 Hz, aggressive reclaim, screen may sleep), **Balanced** (60 Hz) or **Turbo** (phone-maximum Hz, 120 Hz touch, full AOT). A recommendation for the current phone is shown next to the chips; changing any switch afterwards shows **Custom**. See [docs/performance-profiles.md](docs/performance-profiles.md).
+- **Every build and test runs on GitHub Actions**: JVM unit tests, debug/release APKs and native engine host tests on each push, plus tagged releases with optional keystore signing. See [docs/ci.md](docs/ci.md).
 - **Arrange your library**: press and hold a ROM and drag it up or down to reorder it (classic list and 0.0.0.3 grid), and group ROMs into named folders that open and close — drop a ROM on a folder, or use its ⋮ menu › Move to folder
 - Material 3 Expressive interface in 19 languages
 - Free and open source (GPL-3.0)
@@ -40,10 +45,10 @@ AEmulator Plus boots a real Android 1.0–17 system image straight from a firmwa
 
 ## Build from source
 
-The tested app release build uses JDK 21 and Android SDK 36. See [build/source instructions](docs/build-source.md), including native toolchain details and signing. 
+The tested app release build uses JDK 21 and Android SDK 36. See [build/source instructions](docs/build-source.md), including native toolchain details and signing. The fork's CI builds and tests every push on GitHub Actions — see [docs/ci.md](docs/ci.md).
 
 ```bash
-git clone https://github.com/somerandomusernam2/AEmulator-Plus.git
+git clone https://github.com/rifanasad/AEmulator-Plus.git
 cd AEmulator-Plus
 ./gradlew copyReleaseApks
 ```

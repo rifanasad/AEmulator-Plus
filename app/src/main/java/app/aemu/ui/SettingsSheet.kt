@@ -30,6 +30,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -71,6 +72,7 @@ import app.aemu.core.GuestImage
 import app.aemu.core.GyroLock
 import app.aemu.core.MemoryMode
 import app.aemu.core.NetworkType
+import app.aemu.core.PerfProfile
 import app.aemu.core.RamChoice
 import app.aemu.core.RamType
 import app.aemu.core.VulkanBridge
@@ -118,6 +120,13 @@ private fun ramText(mb: Int): String =
     if (mb < 1024) "$mb MB"
     else if (mb % 1024 == 0) "${mb / 1024} GB"
     else String.format(java.util.Locale.ROOT, "%.1f GB", mb / 1024.0) + " (" + mb + " MB)"
+
+/** Added 2026-12-08: chip and description labels of the performance profiles ([PerfProfile]). */
+private fun perfLabelRes(mode: PerfProfile.Mode): Int = when (mode) {
+    PerfProfile.Mode.ECO -> R.string.vs_perf_eco
+    PerfProfile.Mode.BALANCED -> R.string.vs_perf_balanced
+    PerfProfile.Mode.TURBO -> R.string.vs_perf_turbo
+}
 
 @Composable
 fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, String) -> Unit) {
@@ -247,6 +256,44 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             Spacer(Modifier.height(16.dp))
 
             SectionTitle(stringResource(R.string.vs_sec_emulation))
+            // Added 2026-12-08: one-tap performance profiles (see PerfProfile). The profile is derived from the switches
+            // below, so changing one of them afterwards shows "Custom" rather than a stale name.
+            val profile = PerfProfile.detect(s)
+            val hostMb = remember { RamChoice.hostMb() }
+            val cores = remember { Runtime.getRuntime().availableProcessors() }
+            val recommended = remember(hostMb, cores) { PerfProfile.recommend(hostMb, cores) }
+            Text(stringResource(R.string.vs_perf_profile), style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(4.dp))
+            Text(stringResource(R.string.vs_perf_profile_sub), style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PerfProfile.Mode.entries.forEach { mode ->
+                    FilterChip(
+                        selected = profile == mode,
+                        onClick = { s = PerfProfile.apply(s, mode) },
+                        label = { Text(stringResource(perfLabelRes(mode)), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            Text(
+                stringResource(
+                    when (profile) {
+                        PerfProfile.Mode.ECO -> R.string.vs_perf_eco_sub
+                        PerfProfile.Mode.BALANCED -> R.string.vs_perf_balanced_sub
+                        PerfProfile.Mode.TURBO -> R.string.vs_perf_turbo_sub
+                        null -> R.string.vs_perf_custom_sub
+                    }
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
+            Text(stringResource(R.string.vs_perf_recommended, stringResource(perfLabelRes(recommended))),
+                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(top = 4.dp))
+            Spacer(Modifier.height(8.dp))
             Toggle(stringResource(R.string.vs_gpu), stringResource(R.string.vs_gpu_sub), s.gpu) { s = s.copy(gpu = it) }
             if (s.gpu && img.api >= VulkanBridge.MIN_API) Toggle(stringResource(R.string.vs_vulkan), stringResource(R.string.vs_vulkan_sub), s.vulkan) { s = s.copy(vulkan = it) }
             Toggle(stringResource(R.string.vs_jit), stringResource(R.string.vs_jit_sub), s.jit) { s = s.copy(jit = it) }

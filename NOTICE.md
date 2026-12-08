@@ -337,3 +337,17 @@ is the same as before. Nothing was run on a device or in qemu.
   `native/vkbridge/tests/run-desktop.sh --m32` (new) runs the desktop suite with the driver and the test application built as 32-bit programs against the 64-bit host: all pass. The Kotlin was not
   compiled with Gradle (no Android toolchain here); the arm32 driver was only built and its call sites read in the assembly; nothing was run on a device or in qemu.
 
+
+## 2026-12-08: GitHub Actions pipeline, repaired JVM tests, performance profiles
+
+- Added `.github/workflows/android-ci.yml` (JVM unit tests, debug/release APKs, native engine host tests) and
+  `.github/workflows/release.yml` (tagged releases, optional keystore secrets). See `docs/ci.md`.
+- Repaired the JVM test source set so it compiles again: added `kotlin-test` and a real `org.json` to the unit-test
+  classpath, deleted the duplicate `PldHintsTest.kt.kt`, updated `VirtualInputTest` to the mouse/keyboard split (plus a
+  legacy `mouseKeyboard` migration test), and replaced the obsolete Wi-Fi neighbours test with `WifiExtrasTest`
+  against the current `wifiExtra` feature.
+- Added `app/src/main/java/app/aemu/core/PerfProfile.kt` and the Eco/Balanced/Turbo chips in the VM settings sheet
+  (new `vs_perf_*` strings in English and Indonesian), with `PerfProfileTest` coverage. The profile is derived from the
+  tuned settings, not stored, so existing VMs need no migration. See `docs/performance-profiles.md`.
+- `gradle.properties`: enabled the Gradle build cache and parallel execution. No native binary was rebuilt or run on a
+  device for this entry; native host tests run in CI.

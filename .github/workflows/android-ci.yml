@@ -63,6 +63,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+      - name: Summarize results
+        if: always()
+        run: python3 .github/scripts/ci_summary.py
+
   apk:
     name: APK builds
     runs-on: ubuntu-latest
@@ -105,6 +109,10 @@ jobs:
             app/build/outputs/apk/release/*.apk
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Summarize results
+        if: always()
+        run: python3 .github/scripts/ci_summary.py
 
   native-tests:
     name: Native engine host tests

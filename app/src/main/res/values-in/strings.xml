@@ -623,6 +623,17 @@
     <string name="sk_overlay_note">PNG dengan area transparan, direntangkan di atas layar sistem skin ini dan digambar setelah potongan. Hanya gambar: sistem tetap melihat seluruh layar.</string>
     <string name="nav_dock">Dok bilah tombol melayang</string>
     <string name="vs_sec_emulation">Emulasi</string>
+    <string name="vs_perf_profile">Profil performa</string>
+    <string name="vs_perf_profile_sub">Satu ketuk mengatur refresh rate tamu, laju sentuhan, kompilasi aplikasi, dan aturan memori host.</string>
+    <string name="vs_perf_eco">Hemat</string>
+    <string name="vs_perf_eco_sub">Layar 30 Hz, sentuhan 45 Hz, pemulihan memori agresif, layar boleh tidur. Paling dingin dan baterai paling tahan.</string>
+    <string name="vs_perf_balanced">Seimbang</string>
+    <string name="vs_perf_balanced_sub">60 Hz dan aturan memori bawaan: pilihan normal untuk sebagian besar firmware.</string>
+    <string name="vs_perf_turbo">Turbo</string>
+    <string name="vs_perf_turbo_sub">Refresh rate maksimum ponsel, sentuhan 120 Hz, kompilasi AOT penuh, dan pemulihan memori longgar. Terbaik di ponsel kencang.</string>
+    <string name="vs_perf_custom">Kustom</string>
+    <string name="vs_perf_custom_sub">Sakelar di bawah ini campuran kustom, jadi tidak ada profil yang diterapkan. Pilih satu untuk mengatur ulang.</string>
+    <string name="vs_perf_recommended">Disarankan untuk ponsel ini: %1$s</string>
     <string name="vs_sec_memory">Memori</string>
     <string name="vs_sec_os_behavior">Perilaku OS</string>
     <string name="vs_sec_hardware">Perangkat keras</string>
