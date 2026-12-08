@@ -132,6 +132,9 @@ dependencies {
     implementation("org.anarres.lzo:lzo-commons:1.0.6")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
+    // Use a real JVM org.json implementation; Android's android.jar stubs throw
+    // "Method ... not mocked" in local unit tests.
+    testImplementation("org.json:json:20250517")
     testImplementation(kotlin("test"))
 }
 
