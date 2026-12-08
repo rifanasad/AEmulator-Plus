@@ -376,7 +376,8 @@ open class VmActivity : ComponentActivity() {
                     checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
                     checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
                 vm.log("location: host permission ${if (granted) "granted" else "denied"}")
-                if (!granted) toast(getString(R.string.vm_location_permission_denied))
+                if (granted) vm.locationVisible(true)
+                else toast(getString(R.string.vm_location_permission_denied))
             }
             val bluetooth = result.filterKeys { it in BluetoothPermissions.required() }
             if (bluetooth.isNotEmpty()) {
