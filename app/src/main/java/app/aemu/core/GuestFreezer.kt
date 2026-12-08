@@ -21,14 +21,17 @@ import java.io.File
  * survive, so coming back costs nothing but the frames drawn afterwards.
  *
  * [pids] is asked twice per freeze: once for the tree as it is, once after the parents have stopped, which catches the
- * children that appeared while the first pass was running. [signal] and [self] are injectable so the JVM tests can run
- * the policy without touching a real process.
+ * children that appeared while the first pass was running. [signal], [self], [stopSignal] and [continueSignal] are
+ * injectable so the JVM tests can run the policy without touching a real process (the unit-test stubs do not carry the
+ * real signal numbers).
  */
 class GuestFreezer(
     private val pids: () -> Collection<Int>,
     private val log: (String) -> Unit,
     private val signal: (Int, Int) -> Boolean = { pid, sig -> runCatching { Os.kill(pid, sig) }.isSuccess },
     private val self: () -> Int = { Process.myPid() },
+    private val stopSignal: Int = OsConstants.SIGSTOP,
+    private val continueSignal: Int = OsConstants.SIGCONT,
 ) {
     private val stopped = LinkedHashSet<Int>()
 
@@ -49,7 +52,7 @@ class GuestFreezer(
         repeat(2) {
             for (pid in pids()) {
                 if (pid <= 1 || pid == me || pid in stopped) continue
-                if (signal(pid, OsConstants.SIGSTOP)) stopped += pid
+                if (signal(pid, stopSignal)) stopped += pid
             }
         }
         if (stopped.isNotEmpty()) log("guest: ${stopped.size} processes paused (window hidden)")
@@ -65,7 +68,7 @@ class GuestFreezer(
         if (stopped.isEmpty()) return 0
         val list = stopped.toList().asReversed()
         stopped.clear()
-        for (pid in list) signal(pid, OsConstants.SIGCONT)
+        for (pid in list) signal(pid, continueSignal)
         log("guest: ${list.size} processes resumed")
         return list.size
     }

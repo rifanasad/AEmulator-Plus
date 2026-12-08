@@ -72,6 +72,8 @@ class GuestFreezerTest {
             log = {},
             signal = { pid, sig -> signals += pid to sig; true },
             self = { 100 },
+            stopSignal = 19,
+            continueSignal = 18,
         )
         assertEquals(3, freezer.freeze())
         assertTrue(freezer.active)
@@ -112,6 +114,8 @@ class GuestFreezerTest {
             log = {},
             signal = { pid, sig -> signals += pid to sig; pid != 300 }, // 300 already gone
             self = { 100 },
+            stopSignal = 19,
+            continueSignal = 18,
         )
         assertEquals(1, freezer.freeze())
         assertEquals(1, freezer.count)
