@@ -8,27 +8,44 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume
 import org.junit.Test
 
 class LibcPropLayoutTest {
-    private fun libc(): ByteArray = javaClass.getResourceAsStream("/libc-androidx86-51.so")!!.readBytes()
+    private fun libcOrSkip(): ByteArray {
+        val stream = javaClass.getResourceAsStream("/libc-androidx86-51.so")
+        Assume.assumeTrue("optional Android-x86 5.1 libc fixture is not bundled", stream != null)
+        return stream!!.use { it.readBytes() }
+    }
 
     @Test fun androidX86LibcReadsTheSerialAt0x80() {
-        assertEquals(0x80, LibcPropLayout.serialOffset(libc()))
+        assertEquals(0x80, LibcPropLayout.serialOffset(libcOrSkip()))
     }
 
     @Test fun notElf32X86IsUnknown() {
         assertNull(LibcPropLayout.serialOffset(ByteArray(0)))
         assertNull(LibcPropLayout.serialOffset(ByteArray(4096)))
-        val arm = libc().also { it[18] = 40 }
+        val arm = ByteArray(64).also {
+            it[0] = 0x7f
+            it[1] = 'E'.code.toByte()
+            it[2] = 'L'.code.toByte()
+            it[3] = 'F'.code.toByte()
+            it[4] = 1
+            it[5] = 1
+            it[18] = 40
+        }
         assertNull(LibcPropLayout.serialOffset(arm))
     }
 
     @Test fun treeWithoutLibcKeepsTheClassicLayout() {
         val root = Files.createTempDirectory("libcprop").toFile()
         assertEquals(LibcPropLayout.CLASSIC_NAME_MAX, LibcPropLayout.nameMaxFor(root))
+    }
+
+    @Test fun treeWithAndroidX86LibcUsesItsDetectedLayout() {
+        val root = Files.createTempDirectory("libcprop-fixture").toFile()
         File(root, "system/lib").mkdirs()
-        File(root, "system/lib/libc.so").writeBytes(libc())
+        File(root, "system/lib/libc.so").writeBytes(libcOrSkip())
         assertEquals(0x80, LibcPropLayout.nameMaxFor(root))
     }
 
