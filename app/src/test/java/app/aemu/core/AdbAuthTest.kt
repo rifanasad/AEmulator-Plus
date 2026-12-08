@@ -40,7 +40,7 @@ class AdbAuthTest {
         val rsa = pair.public as java.security.interfaces.RSAPublicKey
         val key = adbPublicKey(rsa.modulus, rsa.publicExponent)
         val token = ByteArray(20) { it.toByte() }
-        val signer = Signature.getInstance("SHA1withRSA").apply { initSign(pair.private); update(token) }
+        val signer = Signature.getInstance("NONEwithRSA").apply { initSign(pair.private); update(token) }
         val signature = signer.sign()
         assertTrue(AdbAuth.verify(token, signature, key))
         assertFalse(AdbAuth.verify(token + byteArrayOf(1), signature, key))
