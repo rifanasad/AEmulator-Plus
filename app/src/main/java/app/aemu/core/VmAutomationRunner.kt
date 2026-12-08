@@ -74,7 +74,7 @@ data class VmAutomationPlan(
                 VmAutomationAction.TAP -> require(point(step.value)?.size == 2) { "Step ${step.id}: tap needs x,y" }
                 VmAutomationAction.SWIPE -> require(point(step.value)?.size == 5) { "Step ${step.id}: swipe needs x1,y1,x2,y2,durationMs" }
                 VmAutomationAction.WAIT -> require(step.value.toLongOrNull() in 0L..60_000L) { "Step ${step.id}: wait must be 0–60000 ms" }
-                VmAutomationAction.SHELL, VmAutomationAction.ASSERT_CONTAINS -> require(step.value.isNotBlank()) { "Step ${step.id}: command is empty" }
+                VmAutomationAction.SHELL -> require(step.value.isNotBlank()) { "Step ${step.id}: command is empty" }
                 VmAutomationAction.ASSERT_CONTAINS -> {
                     require(step.value.isNotBlank()) { "Step ${step.id}: command is empty" }
                     require(step.expected.isNotEmpty()) { "Step ${step.id}: expected text is empty" }
