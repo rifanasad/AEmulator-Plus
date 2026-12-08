@@ -23,7 +23,7 @@ import java.util.zip.InflaterInputStream;
  * JVM) the same stream comes from the Java libraries. Closing the result closes [in].
  */
 public final class ArcStreams {
-    /** Maximum dictionary memory accepted from untrusted LZMA/XZ headers, in KiB. */
+    /** Java-fallback dictionary memory ceiling for untrusted LZMA/XZ headers, in KiB. */
     private static final int MAX_CODEC_MEMORY_KIB = 160 * 1024;
 
     private ArcStreams() {}
