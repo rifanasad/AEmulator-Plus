@@ -1600,10 +1600,22 @@ open class VmActivity : ComponentActivity() {
     @Composable
     private fun AdbDialog(onDone: () -> Unit) {
         var on by remember { mutableStateOf(vm.adb.running) }
+        var pending by remember { mutableStateOf(vm.adb.pendingHostKeys()) }
+        var trusted by remember { mutableStateOf(vm.adb.trustedHostKeys()) }
+        LaunchedEffect(vm) {
+            while (true) {
+                pending = vm.adb.pendingHostKeys()
+                trusted = vm.adb.trustedHostKeys()
+                delay(750)
+            }
+        }
         AlertDialog(onDismissRequest = onDone,
             title = { Text(stringResource(R.string.m_adb)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.m_adb_enable), Modifier.weight(1f))
                         Switch(on, { v -> vm.adb.setEnabled(v); on = vm.adb.running })
@@ -1615,6 +1627,42 @@ open class VmActivity : ComponentActivity() {
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                     }
                     Text(stringResource(R.string.m_adb_hint), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.m_adb_auth_hint), style = MaterialTheme.typography.bodySmall)
+                    if (pending.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(stringResource(R.string.m_adb_pending), style = MaterialTheme.typography.titleSmall)
+                        pending.forEach { key ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("SHA-256: ${vm.adb.hostKeyFingerprint(key)}", style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        vm.adb.approveHostKey(key)
+                                        pending = vm.adb.pendingHostKeys()
+                                        trusted = vm.adb.trustedHostKeys()
+                                    }) { Text(stringResource(R.string.m_adb_trust)) }
+                                    TextButton(onClick = {
+                                        vm.adb.rejectHostKey(key)
+                                        pending = vm.adb.pendingHostKeys()
+                                    }) { Text(stringResource(R.string.m_adb_reject)) }
+                                }
+                            }
+                        }
+                    }
+                    if (trusted.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(stringResource(R.string.m_adb_trusted), style = MaterialTheme.typography.titleSmall)
+                        trusted.forEach { key ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(vm.adb.hostKeyFingerprint(key), Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                                TextButton(onClick = {
+                                    vm.adb.revokeHostKey(key)
+                                    trusted = vm.adb.trustedHostKeys()
+                                }) { Text(stringResource(R.string.m_adb_revoke)) }
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = { Button(onClick = onDone) { Text(stringResource(R.string.close)) } })
