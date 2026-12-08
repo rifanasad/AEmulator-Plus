@@ -274,11 +274,15 @@ class VmAutomationRunner(
                     ok to (permissionLines.ifBlank { out })
                 }
             VmAutomationAction.RESET_APP_DATA ->
-                shell("pm clear ${quote(step.value)}", step.timeoutMs).let { it.first && it.second.contains("Success") to it.second }
+                shell("pm clear ${quote(step.value)}", step.timeoutMs).let { result ->
+                    (result.first && result.second.contains("Success")) to result.second
+                }
             VmAutomationAction.INSTALL_APK ->
                 shell("pm install -r ${quote(VmAutomationPlan.guestPath(step.value)!!)}", step.timeoutMs)
             VmAutomationAction.LAUNCH_APP ->
-                shell("am start -W -n ${quote(step.value)}", step.timeoutMs).let { it.first && !it.second.contains("Error:") to it.second }
+                shell("am start -W -n ${quote(step.value)}", step.timeoutMs).let { result ->
+                    (result.first && !result.second.contains("Error:")) to result.second
+                }
             VmAutomationAction.TAP -> {
                 val p = VmAutomationPlan.point(step.value)!!
                 shell("input tap ${p[0]} ${p[1]}", step.timeoutMs)
