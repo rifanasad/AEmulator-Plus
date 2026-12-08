@@ -30,7 +30,7 @@ class WifiNeighborsTest {
         val first = props(settings).getProperty("extras")
         val second = props(settings).getProperty("extras")
         assertEquals(first, second)
-        val rows = first.split("\\n")
+        val rows = first.split("\n")
         assertEquals(2, rows.size)
         assertTrue(rows[0].startsWith("486f6d652d3547|"))
         assertTrue(rows[1].startsWith("43616665||"))
