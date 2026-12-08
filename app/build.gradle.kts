@@ -112,6 +112,8 @@ android {
     testOptions {
         // Android framework stubs are not available in plain JVM tests; the policy tests only use pure Kotlin.
         unitTests.isReturnDefaultValues = true
+        // The boot-image LZMA test decodes a 64 MiB dictionary; the default 512 MiB test heap is not enough.
+        unitTests.all { it.maxHeapSize = "2g" }
     }
 }
 

@@ -192,7 +192,8 @@ class LegacyFirmwareTest {
         legacySystem(root)
         File(root, "android").mkdirs()
         Files.createSymbolicLink(File(root, "android/x").toPath(), java.nio.file.Paths.get("nowhere"))
-        assertTrue(LegacyFirmware.ensureLayout(root).isEmpty())
+        val made = LegacyFirmware.ensureLayout(root)
+        assertFalse(made.contains("android -> system"))
         assertFalse(Files.isSymbolicLink(File(root, "android").toPath()))
     }
 

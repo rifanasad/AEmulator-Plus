@@ -40,7 +40,8 @@ class SocProfileTest {
     }
 
     @Test fun theX86PresetsAreExactlyTheRequestedOnes() {
-        assertEquals(listOf("Z2460", "Z2580", "Z2760", "Z3480", "Z3530", "Z3560", "Z3590", "Z3735F", "Z3795", "x3-C3130", "x3-C3440", "x5-Z8300", "i5-10400F"),
+        assertEquals(listOf("Z2460", "Z2480", "Z2610", "Z2420", "Z2580", "Z2760", "Z3480", "Z3460", "Z3530", "Z3560", "Z3570", "Z3590", "Z3735F", "Z3795",
+            "x3-C3130", "x3-C3200RK", "x3-C3205RK", "x3-C3230RK", "x3-C3235RK", "x3-C3265RK", "x3-C3295RK", "x3-C3405", "x3-C3440", "x3-C3445", "x5-Z8300", "i5-10400F"),
             SocProfiles.presetsFor(SocIsa.X86).map { it.model })
         assertEquals("NVIDIA GeForce GTX 1650/PCIe/SSE2", SocProfiles.preset("i5_10400f_gtx1650")?.gpuRenderer)
     }
@@ -71,7 +72,7 @@ class SocProfileTest {
         // 2 cores with hyper-threading: 4 logical cpus, two per core
         assertEquals(4, r.cpuCount)
         assertEquals(4, Regex("(?m)^processor").findAll(r.cpuinfo).count())
-        assertTrue(r.cpuinfo.contains("model name\t: Intel(R) Atom(TM) CPU Z2580 @ 2.00GHz"))
+        assertTrue(r.cpuinfo.contains("model name\t: Intel(R) Atom(TM) CPU  Z2580  @ 2.00GHz"))
         assertTrue(r.cpuinfo.contains("vendor_id\t: GenuineIntel"))
         assertEquals(listOf(0, 0, 1, 1), Regex("core id\t\t: (\\d)").findAll(r.cpuinfo).map { it.groupValues[1].toInt() }.toList())
         assertFalse(r.cpuinfo.contains("Hardware"))

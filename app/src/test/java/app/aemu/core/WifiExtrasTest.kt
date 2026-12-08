@@ -21,7 +21,7 @@ class WifiExtrasTest {
     @Test fun extraNetworksAreStableLockedAndParseable() {
         val extra = listOf(
             WifiNetworkDef(ssid = "Cafe", password = "cafe-pass", signal = 2, security = WifiSecurity.WPA2, speed = "20 Mbps"),
-            WifiNetworkDef(ssid = "Open", security = WifiSecurity.NONE),
+            WifiNetworkDef(ssid = "Open", security = WifiSecurity.NONE, signal = 1),
             WifiNetworkDef(ssid = "Cafe", password = "duplicate"),
             WifiNetworkDef(ssid = "Short", password = "short"),
         )

@@ -108,7 +108,7 @@ class WifiEmuTest {
         for (api in listOf(8, 11, 12, 13)) assertFalse("api $api", WifiEmu.offered(stored(api)))
     }
     @Test fun propertiesRoundTrip() {
-        val s = VmSettings(wifi = true, wifiSsid = "Мой \"Wi-Fi\" = test", wifiPassword = "pa ss:w0rd#!")
+        val s = VmSettings(wifi = true, wifiSsid = "Мой \"Wi-Fi\" = test", wifiPassword = "pa ss:w0rd#!", wifiSecurity = WifiSecurity.WPA2)
         val p = Properties().apply { load(String(WifiEmu.encode(WifiEmu.properties(s)), Charsets.ISO_8859_1).let(::StringReader)) }
         assertEquals(s.wifiSsid, p.getProperty("ssid"))
         assertEquals("true", p.getProperty("secured"))

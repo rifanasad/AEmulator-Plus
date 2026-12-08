@@ -791,7 +791,7 @@ object SocPresetTable {
         // governors "interactive conservative ondemand powersave userspace performance"), ro.board.platform mrvl, ro.product.board PXA986, physical_package_id 0. No soc0 / ro.hardware.chipname (see NO_SOC0).
         // Dual Cortex-A9 at 1.2 GHz + Vivante GC1000 confirmed (Marvell / Vivante press releases, Notebookcheck). NOT confirmed, so left blank: the GL_RENDERER / GL_VENDOR strings (the phone's own are used) and the process node.
         ot("pxa986", "Marvell PXA986", "Marvell", "PXA986", "mrvl", "PXA988", 7, "swp half thumb fastmult vfp edsp thumbee neon vfpv3 tls", listOf(c(2, 0x41, 3, 0xc09, 0, 1205, 312)),
-           "", "", "", CpuinfoStyle.ARM_K30, "313.53", hwRev = "0007", props = mapOf("ro.product.board" to "PXA986"),
+           "Vivante GC1000", "Vivante", "", CpuinfoStyle.ARM_K30, "313.53", hwRev = "0007", props = mapOf("ro.product.board" to "PXA986"),
            kernel = ArmKernel("pxa988_idle", "pxa988-cpufreq", "interactive conservative ondemand powersave userspace performance", 10000, 0)),
         // ---- HiSilicon Kirin / Xiaomi XRING / JLQ / TI OMAP (added 2026-11-23; sources and VERIFIED / UNVERIFIED marks: see the ninth-pass notes at the top)
         // Kirin 980: complete real dump (Mate 20 HMA-L29, kernel 4.9). 4 x A55, then 2 + 2 A76 with HiSilicon's implementer 0x48 / part 0xd40.

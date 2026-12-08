@@ -39,6 +39,8 @@ class GuestLogTest {
         val out = StringWriter()
         GuestLog.writeExport(root, run, out)
         assertTrue(out.toString().contains("W Tag: valid message\n"))
-        assertFalse(out.toString().contains("unfinished"))
+        assertFalse(out.toString().contains("F Abort: unfinished"))
+        // the raw tail deliberately keeps printable bytes, so the undecodable record may still show up there
+        assertTrue(out.toString().contains("=== raw tail of dev/log/main"))
     }
 }

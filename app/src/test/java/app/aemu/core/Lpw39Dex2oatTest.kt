@@ -9,7 +9,7 @@ import java.io.File
 class Lpw39Dex2oatTest {
     @get:Rule val tmp = TemporaryFolder()
 
-    private fun tree(): File = tmp.newFolder("root").also { File(it, "system/bin").mkdirs() }
+    private fun tree(): File = tmp.newFolder().also { File(it, "system/bin").mkdirs() }
 
     @Test fun scriptHasNoCarriageReturnsAndAShebang() {
         val s = Lpw39Dex2oat.script()

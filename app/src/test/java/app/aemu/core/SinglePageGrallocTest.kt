@@ -17,12 +17,21 @@ class SinglePageGrallocTest {
     private val engines = File("src/main/assets/engines")
     private fun bytes(path: String) = File(engines, path).readBytes()
 
-    /** [s] replaced by [with] (same length) at its first occurrence */
+    /** [s] replaced by [with] (same length) at every occurrence */
     private fun swap(d: ByteArray, s: String, with: String): ByteArray {
         require(s.length == with.length)
         val a = s.toByteArray(Charsets.ISO_8859_1); val b = with.toByteArray(Charsets.ISO_8859_1)
-        val at = (0..d.size - a.size).first { i -> a.indices.all { d[i + it] == a[it] } }
-        return d.copyOf().also { b.copyInto(it, at) }
+        val out = d.copyOf()
+        var from = 0
+        var found = false
+        while (from <= out.size - a.size) {
+            val at = (from..out.size - a.size).firstOrNull { i -> a.indices.all { out[i + it] == a[it] } } ?: break
+            b.copyInto(out, at)
+            found = true
+            from = at + a.size
+        }
+        require(found) { "missing $s" }
+        return out
     }
 
     @Test fun pmemModuleUnderTheMutexDeadlocks() {
