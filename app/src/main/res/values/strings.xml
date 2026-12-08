@@ -362,6 +362,8 @@
     <string name="catalog_load_failed">Could not load the catalog: %1$s</string>
     <string name="catalog_warnings">Invalid or incomplete catalog data on lines: %1$s</string>
     <string name="browser_unavailable">No browser is available to open this link.</string>
+    <string name="m_floating_window">Floating window</string>
+    <string name="vm_pip_unavailable">Android could not open the floating VM window.</string>
     <string name="m_minimize">Minimize</string>
     <string name="m_multitask">Task switching</string>
     <string name="boot_minimize">Minimize boot screen (tap the pill to show it again)</string>
