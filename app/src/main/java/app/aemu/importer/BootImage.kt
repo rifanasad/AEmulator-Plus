@@ -20,13 +20,7 @@ object BootImage {
     // Sunset: bound untrusted decompression, including embedded Samsung kernels.
     private const val MAX_DECODED = 128 * 1024 * 1024
 
-    /**
-     * Memory ceiling for the LZMA / XZ decoders, in KiB (the unit of the xz-java constructors). The decoder needs the stream's
-     * dictionary plus ~100 KiB of tables, so a limit of exactly 64 MiB rejected every kernel packed with `lzma -9` (64 MiB
-     * dictionary, e.g. CyanogenMod 3.0.x kernels for the i9100): MemoryLimitException, swallowed by the callers, and the boot
-     * image looked like it had no ramdisk. 160 MiB admits those and still refuses a hostile header asking for gigabytes.
-     */
-    private const val CODEC_LIMIT_KIB = 160 * 1024
+    // LZMA/XZ dictionary limits are enforced centrally by ArcStreams (Java and native decoders).
     private fun lzmaStream(d: ByteArray): InputStream = ArcStreams.lzma(ByteArrayInputStream(d))
     private fun xzStream(d: ByteArray): InputStream = ArcStreams.xz(ByteArrayInputStream(d))
     private fun InputStream.bounded(): ByteArray {
