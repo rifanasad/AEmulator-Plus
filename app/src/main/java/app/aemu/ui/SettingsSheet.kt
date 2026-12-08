@@ -341,6 +341,9 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
                 selected = s.deviceMapping.gps,
                 available = setOf(app.aemu.core.DeviceMappingMode.DISABLED)
             ) { s = s.withDeviceMapping(s.deviceMapping.copy(gps = it)) }
+            if (s.deviceMapping.gps == app.aemu.core.DeviceMappingMode.VIRTUAL) {
+                GpsProfileFields(s.deviceMapping) { profile -> s = s.withDeviceMapping(profile) }
+            }
             val wifiModes = if (wifiOffered) app.aemu.core.DeviceMappingCapabilities.modes("wifi", img.api)
                 else setOf(app.aemu.core.DeviceMappingMode.DISABLED)
             MappingPicker(
@@ -1325,5 +1328,56 @@ private fun MappingPicker(
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun GpsProfileFields(profile: app.aemu.core.DeviceMappingProfile, update: (app.aemu.core.DeviceMappingProfile) -> Unit) {
+    var latitude by remember(profile.gpsLatitude) { mutableStateOf(profile.gpsLatitude.toString()) }
+    var longitude by remember(profile.gpsLongitude) { mutableStateOf(profile.gpsLongitude.toString()) }
+    var accuracy by remember(profile.gpsAccuracyM) { mutableStateOf(profile.gpsAccuracyM.toString()) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = latitude,
+                onValueChange = { raw ->
+                    latitude = raw.filter { it.isDigit() || it in "-.," }.take(16)
+                    raw.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in -90.0..90.0 }
+                        ?.let { update(profile.copy(gpsLatitude = it)) }
+                },
+                label = { Text(stringResource(R.string.vs_map_gps_lat)) },
+                supportingText = { Text("-90..90") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+            OutlinedTextField(
+                value = longitude,
+                onValueChange = { raw ->
+                    longitude = raw.filter { it.isDigit() || it in "-.," }.take(16)
+                    raw.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in -180.0..180.0 }
+                        ?.let { update(profile.copy(gpsLongitude = it)) }
+                },
+                label = { Text(stringResource(R.string.vs_map_gps_lon)) },
+                supportingText = { Text("-180..180") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+        }
+        OutlinedTextField(
+            value = accuracy,
+            onValueChange = { raw ->
+                accuracy = raw.filter { it.isDigit() || it in ".," }.take(8)
+                raw.replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() && it in 1f..10_000f }
+                    ?.let { update(profile.copy(gpsAccuracyM = it)) }
+            },
+            label = { Text(stringResource(R.string.vs_map_gps_accuracy)) },
+            supportingText = { Text(stringResource(R.string.vs_map_gps_accuracy_sub)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+        )
     }
 }
