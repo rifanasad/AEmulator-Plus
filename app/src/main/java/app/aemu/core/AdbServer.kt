@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
- * ADB over the network for a running VM: `adb connect <phone-ip>:5555` from a PC on the same LAN.
+ * ADB endpoint for a running VM. It is loopback-only until ADB AUTH and trusted-key management are implemented.
  * The firmware's own adbd needs USB gadget nodes and root drops, so the host speaks the ADB wire protocol itself
  * and serves shell/exec (guest sh under qemu), sync (push/pull straight on the image's files), reboot, root, remount.
  * Modified for AEmulator Plus (2026-11-15): streams are served from the moment the guest's adbd has initialized (GuestVm.adbdUp), not only after the boot has finished.
@@ -35,7 +35,7 @@ class AdbServer(private val vm: GuestVm) {
     fun start(): Boolean {
         if (server != null) return true
         for (p in 5555..5585 step 2) {
-            val s = runCatching { ServerSocket(p, AdbPacketPolicy.MAX_CONNECTIONS, InetAddress.getLoopbackAddress()).apply { reuseAddress = true } }.getOrNull() ?: continue
+            val s = runCatching { ServerSocket(p, AdbPacketPolicy.MAX_CONNECTIONS, InetAddress.getByName("127.0.0.1")).apply { reuseAddress = true } }.getOrNull() ?: continue
             server = s; port = p
             vm.log("adb: listening on 127.0.0.1:$p (loopback only; LAN access disabled until ADB AUTH is implemented)")
             thread(name = "adb-accept", isDaemon = true) {
