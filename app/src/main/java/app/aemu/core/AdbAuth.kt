@@ -20,7 +20,7 @@ internal object AdbAuth {
     private const val RSA_BYTES = RSA_WORDS * 4
     private const val STRUCT_BYTES = 4 + 4 + RSA_BYTES + RSA_BYTES + 4
     private const val MODULUS_OFFSET = 8
-    private const val EXPONENT_OFFSET = MODULUS_OFFSET + RSA_BYTES
+    private const val EXPONENT_OFFSET = MODULUS_OFFSET + RSA_BYTES * 2
 
     fun canonicalPublicKey(value: String): String? {
         val token = value.trim().split(Regex("\\s+"), limit = 2).firstOrNull().orEmpty()
