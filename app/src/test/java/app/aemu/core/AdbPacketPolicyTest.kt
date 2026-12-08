@@ -14,7 +14,7 @@ class AdbPacketPolicyTest {
         assertFalse(AdbPacketPolicy.validHeader(0x4e584e43, 0, 0))
     }
 
-    @Test fun checksumUsesUnsignedBytesAndWrapsAsAnInt() {
+    @Test fun checksumUsesUnsignedBytes() {
         assertEquals(510, AdbPacketPolicy.checksum(byteArrayOf(0xff.toByte(), 0xff.toByte())))
         assertEquals(0, AdbPacketPolicy.checksum(byteArrayOf()))
     }
