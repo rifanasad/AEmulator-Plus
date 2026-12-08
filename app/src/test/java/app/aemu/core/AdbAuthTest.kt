@@ -10,7 +10,7 @@ import java.math.BigInteger
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.security.KeyPairGenerator
-import java.security.Signature
+import javax.crypto.Cipher
 import java.util.Base64
 
 class AdbAuthTest {
@@ -40,8 +40,16 @@ class AdbAuthTest {
         val rsa = pair.public as java.security.interfaces.RSAPublicKey
         val key = adbPublicKey(rsa.modulus, rsa.publicExponent)
         val token = ByteArray(20) { it.toByte() }
-        val signer = Signature.getInstance("NONEwithRSA").apply { initSign(pair.private); update(token) }
-        val signature = signer.sign()
+        // ADB AUTH uses RSA_sign(NID_sha1, token, 20): the token is already
+        // a SHA-1 digest, so the signature encodes its DigestInfo without hashing it again.
+        val digestInfo = byteArrayOf(
+            0x30, 0x21, 0x30, 0x09, 0x06, 0x05, 0x2b, 0x0e,
+            0x03, 0x02, 0x1a, 0x05, 0x00, 0x04, 0x14
+        ) + token
+        val signer = Cipher.getInstance("RSA/ECB/PKCS1Padding").apply {
+            init(Cipher.ENCRYPT_MODE, pair.private)
+        }
+        val signature = signer.doFinal(digestInfo)
         assertTrue(AdbAuth.verify(token, signature, key))
         assertFalse(AdbAuth.verify(token + byteArrayOf(1), signature, key))
         assertFalse(AdbAuth.verify(ByteArray(20) { 1 }, signature, key))
