@@ -88,10 +88,10 @@ class AdbServer(private val vm: GuestVm) {
     fun hostKeyFingerprint(value: String): String = AdbAuth.fingerprint(value)
 
     fun trustedHostKeys(): List<String> =
-        runCatching { ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbTrustedKeys.orEmpty() }.getOrDefault(emptyList())
+        runCatching { AdbAuth.normalizeKeys(ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbTrustedKeys.orEmpty(), 16) }.getOrDefault(emptyList())
 
     fun pendingHostKeys(): List<String> =
-        runCatching { ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbPendingKeys.orEmpty() }.getOrDefault(emptyList())
+        runCatching { AdbAuth.normalizeKeys(ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbPendingKeys.orEmpty(), 8) }.getOrDefault(emptyList())
 
     /** Approves one host key for this VM and resumes transports waiting for that exact key. */
     fun approveHostKey(value: String): Boolean {
@@ -151,13 +151,23 @@ class AdbServer(private val vm: GuestVm) {
         return saved
     }
 
-    private fun recordPendingHostKey(key: String) {
-        runCatching {
+    private fun recordPendingHostKey(key: String): Boolean {
+        var recorded = false
+        val result = runCatching {
             ImageStore.update(vm.ctx, vm.img.id) { image ->
-                val pending = AdbAuth.normalizeKeys(image.settings.adbPendingKeys + key, 8)
-                image.copy(settings = image.settings.copy(adbPendingKeys = pending))
+                val pending = AdbAuth.normalizeKeys(image.settings.adbPendingKeys, 8)
+                when {
+                    key in pending -> { recorded = true; image }
+                    pending.size < 8 -> {
+                        recorded = true
+                        image.copy(settings = image.settings.copy(adbPendingKeys = pending + key))
+                    }
+                    else -> image
+                }
             }
-        }.onFailure { vm.log("adb: cannot save pending host key: ${it.message}") }
+        }
+        result.exceptionOrNull()?.let { vm.log("adb: cannot save pending host key: ${it.message}") }
+        return recorded && result.getOrNull() != null
     }
 
     fun stop() {
@@ -240,11 +250,14 @@ class AdbServer(private val vm: GuestVm) {
                             }
                             if (key in trustedHostKeys()) {
                                 requestAuthToken()
-                            } else {
+                            } else if (recordPendingHostKey(key)) {
                                 pendingKey = key
                                 waitingForApproval.computeIfAbsent(key) { ConcurrentHashMap.newKeySet<Conn>() }.add(this)
-                                recordPendingHostKey(key)
                                 vm.log("adb: host key awaiting approval ${AdbAuth.fingerprint(key)}")
+                            } else {
+                                vm.log("adb: pending host-key limit reached; rejected ${AdbAuth.fingerprint(key)}")
+                                shutdown()
+                                return
                             }
                         }
                     }
