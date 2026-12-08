@@ -5,7 +5,11 @@ import org.junit.Test
 import java.io.File
 
 class GlIdentityTest {
-    private val shim = File.createTempFile("libaemuglid", ".so").apply { deleteOnExit() }
+    private val shim = File.createTempDir("glid").resolve(GlIdentity.LIB).apply {
+        parentFile?.mkdirs()
+        writeBytes(byteArrayOf(1))
+        deleteOnExit()
+    }
 
     @Test fun blankChipChangesNothing() {
         val base = mapOf("LD_PRELOAD" to "/n/libglbuf.so")
