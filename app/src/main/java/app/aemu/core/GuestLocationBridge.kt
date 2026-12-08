@@ -122,6 +122,19 @@ internal class GuestLocationBridge(
             log("location: guest did not accept a GPS/network test provider; mock location is unavailable")
             return false
         }
+        if (!running.get()) {
+            runCatching {
+                runGuest(
+                    "cmd location providers remove-test-provider gps >/dev/null 2>&1 || true; " +
+                        "cmd location providers remove-test-provider network >/dev/null 2>&1 || true",
+                    15_000L
+                )
+            }
+            gpsReady = false
+            networkReady = false
+            providersReady = false
+            return false
+        }
         log("location: guest mock providers ready (" + (if (gpsReady) "gps " else "") + (if (networkReady) "network" else "") + ")")
         return true
     }
