@@ -339,7 +339,7 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
                 title = stringResource(R.string.vs_map_gps),
                 subtitle = stringResource(R.string.vs_map_gps_sub),
                 selected = s.deviceMapping.gps,
-                available = setOf(app.aemu.core.DeviceMappingMode.DISABLED)
+                available = app.aemu.core.DeviceMappingCapabilities.modes("gps", img.api)
             ) { s = s.withDeviceMapping(s.deviceMapping.copy(gps = it)) }
             if (s.deviceMapping.gps == app.aemu.core.DeviceMappingMode.VIRTUAL) {
                 GpsProfileFields(s.deviceMapping) { profile -> s = s.withDeviceMapping(profile) }
