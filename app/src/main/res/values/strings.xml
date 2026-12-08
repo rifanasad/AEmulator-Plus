@@ -658,7 +658,7 @@
     <string name="vs_perf_balanced">Balanced</string>
     <string name="vs_perf_balanced_sub">60 Hz and the default memory rule: the normal choice for most firmware.</string>
     <string name="vs_perf_turbo">Turbo</string>
-    <string name="vs_perf_turbo_sub">The phone's maximum refresh rate, 120 Hz touch, full AOT compilation and relaxed memory reclaim. Best on a strong phone.</string>
+    <string name="vs_perf_turbo_sub">The phone\'s maximum refresh rate, 120 Hz touch, full AOT compilation and relaxed memory reclaim. Best on a strong phone.</string>
     <string name="vs_perf_custom">Custom</string>
     <string name="vs_perf_custom_sub">The switches below are a custom mix, so no profile is applied. Pick one to reset them.</string>
     <string name="vs_perf_recommended">Recommended for this phone: %1$s</string>
