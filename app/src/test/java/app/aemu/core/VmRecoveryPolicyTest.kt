@@ -20,13 +20,10 @@ class VmRecoveryPolicyTest {
         assertNull(VmRecoveryPolicy.nextAttempt(s, 50_000L))
     }
 
-    @Test fun appliesBackoffBetweenRepeatedCrashRestarts() {
-        val first = VmRecoveryPolicy.nextAttempt(state(), 2_000L)!!
-        assertNull(VmRecoveryPolicy.nextAttempt(first, 6_999L))
-        val second = VmRecoveryPolicy.nextAttempt(first, 7_000L)!!
-        assertEquals(2, second.attempts)
-        assertNull(VmRecoveryPolicy.nextAttempt(second, 21_999L))
-        assertNotNull(VmRecoveryPolicy.nextAttempt(second, 22_000L))
+    @Test fun exposesBoundedBackoffForTheRecoveryWorker() {
+        assertEquals(0L, VmRecoveryPolicy.backoffMillis(1))
+        assertEquals(5_000L, VmRecoveryPolicy.backoffMillis(2))
+        assertEquals(15_000L, VmRecoveryPolicy.backoffMillis(3))
     }
 
     @Test fun successfulBootResetsCrashBudget() {
