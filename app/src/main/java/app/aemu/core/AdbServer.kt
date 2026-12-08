@@ -99,7 +99,7 @@ class AdbServer(private val vm: GuestVm) {
 
         fun run() {
             sock.tcpNoDelay = true
-            sock.soTimeout = AdbPacketPolicy.SOCKET_READ_TIMEOUT_MS
+            sock.soTimeout = AdbPacketPolicy.HANDSHAKE_READ_TIMEOUT_MS
             while (true) {
                 val h = ByteArray(24)
                 if (!readFully(input, h)) break
@@ -118,6 +118,8 @@ class AdbServer(private val vm: GuestVm) {
                 }
                 when (cmd) {
                     CNXN -> {
+                        // ADB transports may remain idle for long periods; timeout only the initial handshake.
+                        sock.soTimeout = 0
                         maxData = a1.coerceIn(4096, 1024 * 1024)
                         val p = vm.props
                         val banner = "device::ro.product.name=${p.get("ro.product.name") ?: "aemu"};" +
