@@ -729,7 +729,7 @@ open class VmActivity : ComponentActivity() {
                 checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                 add(android.Manifest.permission.RECORD_AUDIO)
             if (s.bluetooth && vm.bluetoothSupported) addAll(BluetoothPermissions.missing(this@VmActivity))
-            if (s.deviceMapping.gps == app.aemu.core.DeviceMappingMode.HOST && imgApiSupportsHostGps(vm.img.api)) {
+            if (s.deviceMapping.gps == app.aemu.core.DeviceMappingMode.HOST && vm.img.api in 30..37) {
                 if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                     add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
                 if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
