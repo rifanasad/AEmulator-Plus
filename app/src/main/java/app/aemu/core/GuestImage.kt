@@ -86,6 +86,8 @@ data class VmSettings(
     val microphone: Boolean = false,
     /** Experimental host Bluetooth passthrough (scan, RFCOMM, GATT); applies at the next full VM boot. */
     val bluetooth: Boolean = false,
+    /** Per-VM source policy for camera, audio, GPS, Wi-Fi, Bluetooth, cellular, sensors, vibration and battery. */
+    val deviceMapping: DeviceMappingProfile = DeviceMappingProfile(),
     /** Debug: let SurfaceFlinger's fatal signals reach the firmware's own crash handler (tombstone in logcat) instead of the runner's short report. */
     val sfTombstone: Boolean = false,
     /** Magisk root (arm64 guests on the native engine): the host starts the daemon at boot, see [MagiskCore]; applies at the next full VM boot. */
@@ -265,6 +267,7 @@ data class VmSettings(
         .put("camera", camera)
         .put("microphone", microphone)
         .put("bluetooth", bluetooth)
+        .put("deviceMapping", deviceMapping.toJson())
         .put("sfTombstone", sfTombstone)
         .put("magisk", magisk)
         .put("motionSensors", motionSensors).put("disableSensors", disableSensors).put("guestNavBar", guestNavBar).put("gyroLock", gyroLock).put("hostResolution", hostResolution).put("skinResolution", skinResolution)
@@ -419,7 +422,7 @@ data class VmSettings(
         fun fromJson(o: JSONObject?): VmSettings {
             if (o == null) return VmSettings()
             val d = VmSettings()
-            return VmSettings(
+            val parsed = VmSettings(
                 width = o.optInt("width", d.width),
                 height = o.optInt("height", d.height),
                 density = o.optInt("density", d.density),
@@ -531,6 +534,8 @@ data class VmSettings(
                 useArtBootImage = o.optBoolean("useArtBootImage", d.useArtBootImage),
                 disableDex2oat = o.optBoolean("disableDex2oat", d.disableDex2oat),
             )
+            val profile = DeviceMappingProfile.fromJson(o.optJSONObject("deviceMapping"), parsed)
+            return profile.applyTo(parsed).copy(deviceMapping = profile)
         }
     }
 }
