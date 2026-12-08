@@ -675,7 +675,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         val r = RecoveryImage.dir(paths)
         runCatching { File(r, "tmp/recovery.log").delete() }
         runCatching { File(paths.bin, "recovery.trace").delete() }
-        Keeper.hold(ctx, img.name, recoveryMode = true, lowPower = lowPowerBoot)
+        Keeper.hold(ctx, img.name, img.id, recovery = true, lowPower = lowPowerBoot)
         // debugging: run/recovery.strace traces the guest's system calls into run/recovery.trace
         val trace = if (File(paths.bin, "recovery.strace").exists()) {
             log("recovery: tracing system calls into run/recovery.trace")
