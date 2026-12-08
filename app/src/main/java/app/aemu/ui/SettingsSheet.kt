@@ -322,26 +322,72 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             // the emulated VPN lives in the native engine's runner: offered for the engine this VM will really run on
             if (img.copy(settings = s).effective().engine == app.aemu.core.Engine.N64)
                 Toggle(stringResource(R.string.vs_vpn), stringResource(R.string.vs_vpn_sub), s.vpn) { s = s.copy(vpn = it) }
-            Toggle(stringResource(R.string.vs_vibration), stringResource(R.string.vs_vibration_sub), s.vibration) { s = s.copy(vibration = it) }
-            Toggle(stringResource(R.string.vs_host_battery), stringResource(R.string.vs_host_battery_sub), s.hostBattery) { s = s.copy(hostBattery = it) }
-            if (img.api in 9..25 && !img.sensorsOff(s)) Toggle(stringResource(R.string.vs_motion), stringResource(R.string.vs_motion_sub), s.motionSensors) { s = s.copy(motionSensors = it) }
-            if (img.api in 9..25 && !img.sensorsOff(s) && s.motionSensors) GyroLockPicker(s.gyroLock) { s = s.copy(gyroLock = it) }
-            if (img.api in 14..25) {
-                Toggle(stringResource(R.string.vs_camera), stringResource(R.string.vs_camera_sub), s.camera) { s = s.copy(camera = it) }
-            }
-            if (img.api in 14..25) {
-                Toggle(stringResource(R.string.vs_microphone), stringResource(R.string.vs_microphone_sub), s.microphone) { s = s.copy(microphone = it) }
-            }
-            if (img.api in 9..25) {
-                Toggle(stringResource(R.string.vs_bluetooth), stringResource(R.string.vs_bluetooth_sub), s.bluetooth) { s = s.copy(bluetooth = it) }
-            }
+            SectionTitle(stringResource(R.string.vs_sec_device_mapping))
+            MappingPicker(
+                title = stringResource(R.string.vs_map_camera),
+                subtitle = stringResource(R.string.vs_map_camera_sub),
+                selected = s.deviceMapping.camera,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("camera", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(camera = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_microphone),
+                subtitle = stringResource(R.string.vs_map_microphone_sub),
+                selected = s.deviceMapping.microphone,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("microphone", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(microphone = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_gps),
+                subtitle = stringResource(R.string.vs_map_gps_sub),
+                selected = s.deviceMapping.gps,
+                available = setOf(app.aemu.core.DeviceMappingMode.DISABLED)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(gps = it)) }
+            val wifiModes = if (wifiOffered) app.aemu.core.DeviceMappingCapabilities.modes("wifi", img.api)
+                else setOf(app.aemu.core.DeviceMappingMode.DISABLED)
+            MappingPicker(
+                title = stringResource(R.string.vs_map_wifi),
+                subtitle = stringResource(R.string.vs_map_wifi_sub),
+                selected = s.deviceMapping.wifi,
+                available = wifiModes
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(wifi = it)) }
+            if (s.deviceMapping.wifi == app.aemu.core.DeviceMappingMode.VIRTUAL && wifiOffered) WifiFields(s, img.api) { s = it }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_bluetooth),
+                subtitle = stringResource(R.string.vs_map_bluetooth_sub),
+                selected = s.deviceMapping.bluetooth,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("bluetooth", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(bluetooth = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_cellular),
+                subtitle = stringResource(R.string.vs_map_cellular_sub),
+                selected = s.deviceMapping.cellular,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("cellular", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(cellular = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_sensors),
+                subtitle = stringResource(R.string.vs_map_sensors_sub),
+                selected = s.deviceMapping.sensors,
+                available = if (img.api in 9..25 && !img.sensorsOff(s))
+                    app.aemu.core.DeviceMappingCapabilities.modes("sensors", img.api)
+                else setOf(app.aemu.core.DeviceMappingMode.DISABLED)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(sensors = it)) }
+            if (img.api in 9..25 && !img.sensorsOff(s) && s.deviceMapping.sensors == app.aemu.core.DeviceMappingMode.HOST)
+                GyroLockPicker(s.gyroLock) { s = s.copy(gyroLock = it) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_vibration),
+                subtitle = stringResource(R.string.vs_map_vibration_sub),
+                selected = s.deviceMapping.vibration,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("vibration", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(vibration = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_battery),
+                subtitle = stringResource(R.string.vs_map_battery_sub),
+                selected = s.deviceMapping.battery,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("battery", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(battery = it)) }
+
             if (img.api >= 16) Toggle(stringResource(R.string.vs_skip_setup), stringResource(R.string.vs_skip_setup_sub), s.skipSetupWizard) { s = s.copy(skipSetupWizard = it) }
             if (img.api in 9..25) Toggle(stringResource(R.string.vs_disable_google), stringResource(R.string.vs_disable_google_sub), s.disableGoogleApps) { s = s.copy(disableGoogleApps = it) }
             if (img.api in 9..25) Toggle(stringResource(R.string.vs_no_sensors), stringResource(R.string.vs_no_sensors_sub), img.sensorsOff(s)) { s = s.copy(disableSensors = it) }
-            if (wifiOffered) {
-                Toggle(stringResource(R.string.vs_wifi), stringResource(R.string.vs_wifi_sub), s.wifi) { s = s.copy(wifi = it) }
-                if (s.wifi) WifiFields(s, img.api) { s = it }
-            }
             Toggle(stringResource(R.string.vs_folder_share), stringResource(R.string.vs_folder_share_sub), s.folderShare) { on ->
                 if (on && !FileAccess.granted(ctx)) {
                     if (FileAccess.viaSettings) FileAccess.openSettings(ctx)
@@ -402,7 +448,7 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             StoragePicker(s) { s = it }
             BatterySpoofSettings(s) { s = it }
             DisplaySpoofSettings(s, img.api) { s = it }
-            Toggle(stringResource(R.string.vs_radio), stringResource(R.string.vs_radio_sub), s.radio) { s = s.copy(radio = it) }
+            SectionTitle(stringResource(R.string.vs_sec_cellular_profile))
             if (s.radio) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(value = s.imei, onValueChange = { v -> s = s.copy(imei = v.filter(Char::isDigit).take(15)) },
                     label = { Text("IMEI") }, placeholder = { Text(VmSettings.DEFAULT_IMEI) }, singleLine = true,
