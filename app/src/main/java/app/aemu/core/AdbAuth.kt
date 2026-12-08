@@ -3,7 +3,7 @@ package app.aemu.core
 import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.MessageDigest
-import javax.crypto.Cipher
+import java.math.BigInteger
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.RSAPublicKeySpec
 import java.util.Base64
@@ -62,11 +62,16 @@ internal object AdbAuth {
         if (token.size != 20 || signature.size != 256) return false
         val key = publicKey(publicKeyText) ?: return false
         return runCatching {
-            val encoded = Cipher.getInstance("RSA/ECB/NoPadding").run {
-                init(Cipher.DECRYPT_MODE, key)
-                doFinal(signature)
+            val signed = BigInteger(1, signature)
+            if (signed >= key.modulus) return@runCatching false
+            val raw = signed.modPow(key.publicExponent, key.modulus).toByteArray()
+            val encoded = when {
+                raw.size == 257 && raw[0] == 0.toByte() -> raw.copyOfRange(1, raw.size)
+                raw.size < 256 -> ByteArray(256 - raw.size) + raw
+                raw.size == 256 -> raw
+                else -> return@runCatching false
             }
-            if (encoded.size != 256 || encoded[0] != 0.toByte() || encoded[1] != 1.toByte()) return@runCatching false
+            if (encoded[0] != 0.toByte() || encoded[1] != 1.toByte()) return@runCatching false
             var separator = 2
             while (separator < encoded.size && encoded[separator] == 0xff.toByte()) separator++
             // PKCS#1 v1.5 requires at least eight 0xff padding bytes.
