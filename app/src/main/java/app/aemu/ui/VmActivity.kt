@@ -202,6 +202,7 @@ import androidx.compose.material.icons.rounded.AspectRatio
 /** Каждый процесс :vm / :vmN держит ровно одну машину (у каждой машины свой процесс, см. VmSlots). */
 object VmHost {
     @Volatile var vm: GuestVm? = null
+    private var recoveryGeneration = 0L
 
     /**
      * Recreates a VM after Android restarts the sticky foreground Keeper with a null Intent.
@@ -225,7 +226,7 @@ object VmHost {
             return false
         }
         val attempt = app.aemu.core.VmRecoveryRecordStore.beginRecovery(ctx, slot) ?: run {
-            android.util.Log.e("AEmulator", "VM cold-recovery budget exhausted or backoff active for slot $slot")
+            android.util.Log.e("AEmulator", "VM cold-recovery budget exhausted for slot $slot")
             return false
         }
         val img = runCatching {
@@ -240,8 +241,15 @@ object VmHost {
         val restored = GuestVm(ctx.applicationContext, img, attempt.lowPower).also { it.recoveryMode = attempt.recovery }
         vm = restored
         VmSlots.adopt(ctx, img.id)
-        restored.log("host process restarted; starting bounded cold recovery attempt ${attempt.attempts}/${app.aemu.core.VmRecoveryPolicy.MAX_ATTEMPTS}")
-        thread(name = "vm-cold-recovery") { restored.boot() }
+        val generation = ++recoveryGeneration
+        val delayMs = app.aemu.core.VmRecoveryPolicy.backoffMillis(attempt.attempts)
+        restored.log("host process restarted; scheduled bounded cold recovery attempt ${attempt.attempts}/${app.aemu.core.VmRecoveryPolicy.MAX_ATTEMPTS} in ${delayMs}ms")
+        thread(name = "vm-cold-recovery") {
+            if (delayMs > 0) Thread.sleep(delayMs)
+            // A notification tap may already have started boot, or the user may have explicitly shut this VM down.
+            if (generation == recoveryGeneration && vm === restored && restored.state == GuestVm.State.STOPPED)
+                restored.boot()
+        }
         return true
     }
 
@@ -249,15 +257,17 @@ object VmHost {
      * Turns this process's machine off and takes the process with it. Works without the machine's window (a tab minimized,
      * or a shutdown asked for from another tab): the window, if there is one, is told to close first.
      */
-    fun shutdown(ctx: Context) {
+    @Synchronized fun shutdown(ctx: Context) {
+        recoveryGeneration++
         val v = vm
-        val id = v?.img?.id
         val app = ctx.applicationContext
+        val id = v?.img?.id ?: app.aemu.core.VmRecoveryRecordStore.read(app, VmSlots.current())?.imageId
         if (id != null) TabRegistry.close(app, id)
         thread(name = "vm-shutdown") {
             runCatching { v?.stop() }
+            app.aemu.core.VmRecoveryRecordStore.clear(app, VmSlots.current(), id)
             vm = null
-            // GL-мост нельзя поднять повторно в том же процессе — процесс уходит вместе с машиной
+            // GL bridge cannot be raised again in the same process: shut the process down with the machine.
             Thread.sleep(300)
             android.os.Process.killProcess(android.os.Process.myPid())
         }
