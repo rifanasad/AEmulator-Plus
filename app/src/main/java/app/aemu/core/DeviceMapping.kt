@@ -19,6 +19,9 @@ data class DeviceMappingProfile(
     val camera: DeviceMappingMode = DeviceMappingMode.DISABLED,
     val microphone: DeviceMappingMode = DeviceMappingMode.DISABLED,
     val gps: DeviceMappingMode = DeviceMappingMode.DISABLED,
+    val gpsLatitude: Double = 37.4219983,
+    val gpsLongitude: Double = -122.084,
+    val gpsAccuracyM: Float = 5f,
     /** VIRTUAL means the guest sees WifiEmu's configured SSID while traffic uses host networking. */
     val wifi: DeviceMappingMode = DeviceMappingMode.DISABLED,
     val bluetooth: DeviceMappingMode = DeviceMappingMode.DISABLED,
@@ -33,6 +36,9 @@ data class DeviceMappingProfile(
         .put("camera", camera.id)
         .put("microphone", microphone.id)
         .put("gps", gps.id)
+        .put("gpsLatitude", gpsLatitude)
+        .put("gpsLongitude", gpsLongitude)
+        .put("gpsAccuracyM", gpsAccuracyM)
         .put("wifi", wifi.id)
         .put("bluetooth", bluetooth.id)
         .put("cellular", cellular.id)
@@ -60,6 +66,9 @@ data class DeviceMappingProfile(
                 camera = DeviceMappingMode.parse(o.optString("camera"), l.camera),
                 microphone = DeviceMappingMode.parse(o.optString("microphone"), l.microphone),
                 gps = DeviceMappingMode.parse(o.optString("gps"), l.gps),
+                gpsLatitude = o.optDouble("gpsLatitude", 37.4219983).takeIf { it.isFinite() && it in -90.0..90.0 } ?: 37.4219983,
+                gpsLongitude = o.optDouble("gpsLongitude", -122.084).takeIf { it.isFinite() && it in -180.0..180.0 } ?: -122.084,
+                gpsAccuracyM = o.optDouble("gpsAccuracyM", 5.0).toFloat().takeIf { it.isFinite() && it in 1f..10_000f } ?: 5f,
                 wifi = DeviceMappingMode.parse(o.optString("wifi"), l.wifi),
                 bluetooth = DeviceMappingMode.parse(o.optString("bluetooth"), l.bluetooth),
                 cellular = DeviceMappingMode.parse(o.optString("cellular"), l.cellular),
@@ -88,7 +97,9 @@ object DeviceMappingCapabilities {
     fun modes(feature: String, api: Int): Set<DeviceMappingMode> = when (feature) {
         "camera" -> if (api in 14..25) setOf(DeviceMappingMode.HOST, DeviceMappingMode.DISABLED) else setOf(DeviceMappingMode.DISABLED)
         "microphone" -> if (api in 14..25) setOf(DeviceMappingMode.HOST, DeviceMappingMode.DISABLED) else setOf(DeviceMappingMode.DISABLED)
-        "gps" -> setOf(DeviceMappingMode.DISABLED)
+        "gps" -> if (api in 30..37)
+            setOf(DeviceMappingMode.HOST, DeviceMappingMode.VIRTUAL, DeviceMappingMode.DISABLED)
+        else setOf(DeviceMappingMode.DISABLED)
         "wifi" -> if (WifiEmu.TREBLE_MIN_API <= api && api <= WifiEmu.TREBLE_MAX_API ||
             api in WifiEmu.MIN_API..WifiEmu.MAX_API || api in WifiEmu.GINGERBREAD_MIN_API..WifiEmu.GINGERBREAD_MAX_API)
             setOf(DeviceMappingMode.VIRTUAL, DeviceMappingMode.DISABLED)
@@ -104,7 +115,7 @@ object DeviceMappingCapabilities {
     fun canSelect(feature: String, mode: DeviceMappingMode, api: Int): Boolean = mode in modes(feature, api)
 
     fun unavailableReason(feature: String, mode: DeviceMappingMode): String = when {
-        feature == "gps" -> "Guest GPS/GNSS bridge is not implemented yet."
+        feature == "gps" && mode != DeviceMappingMode.DISABLED -> "GPS mapping requires Android 11+ test-provider support; guest locations are marked mock."
         feature == "camera" && mode == DeviceMappingMode.VIRTUAL -> "Virtual camera frames are not implemented yet."
         feature == "microphone" && mode == DeviceMappingMode.VIRTUAL -> "Virtual microphone input is not implemented yet."
         feature == "wifi" && mode == DeviceMappingMode.HOST -> "Physical Wi-Fi identity passthrough is not implemented; use the virtual guest profile."
