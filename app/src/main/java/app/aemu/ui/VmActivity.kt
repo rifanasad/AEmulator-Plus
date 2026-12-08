@@ -260,12 +260,12 @@ object VmHost {
     @Synchronized fun shutdown(ctx: Context) {
         recoveryGeneration++
         val v = vm
-        val app = ctx.applicationContext
-        val id = v?.img?.id ?: app.aemu.core.VmRecoveryRecordStore.read(app, VmSlots.current())?.imageId
-        if (id != null) TabRegistry.close(app, id)
+        val appContext = ctx.applicationContext
+        val id = v?.img?.id ?: app.aemu.core.VmRecoveryRecordStore.read(appContext, VmSlots.current())?.imageId
+        if (id != null) TabRegistry.close(appContext, id)
         thread(name = "vm-shutdown") {
             runCatching { v?.stop() }
-            app.aemu.core.VmRecoveryRecordStore.clear(app, VmSlots.current(), id)
+            app.aemu.core.VmRecoveryRecordStore.clear(appContext, VmSlots.current(), id)
             vm = null
             // GL bridge cannot be raised again in the same process: shut the process down with the machine.
             Thread.sleep(300)
