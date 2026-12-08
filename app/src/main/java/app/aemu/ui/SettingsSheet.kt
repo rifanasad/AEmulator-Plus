@@ -322,26 +322,75 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             // the emulated VPN lives in the native engine's runner: offered for the engine this VM will really run on
             if (img.copy(settings = s).effective().engine == app.aemu.core.Engine.N64)
                 Toggle(stringResource(R.string.vs_vpn), stringResource(R.string.vs_vpn_sub), s.vpn) { s = s.copy(vpn = it) }
-            Toggle(stringResource(R.string.vs_vibration), stringResource(R.string.vs_vibration_sub), s.vibration) { s = s.copy(vibration = it) }
-            Toggle(stringResource(R.string.vs_host_battery), stringResource(R.string.vs_host_battery_sub), s.hostBattery) { s = s.copy(hostBattery = it) }
-            if (img.api in 9..25 && !img.sensorsOff(s)) Toggle(stringResource(R.string.vs_motion), stringResource(R.string.vs_motion_sub), s.motionSensors) { s = s.copy(motionSensors = it) }
-            if (img.api in 9..25 && !img.sensorsOff(s) && s.motionSensors) GyroLockPicker(s.gyroLock) { s = s.copy(gyroLock = it) }
-            if (img.api in 14..25) {
-                Toggle(stringResource(R.string.vs_camera), stringResource(R.string.vs_camera_sub), s.camera) { s = s.copy(camera = it) }
+            SectionTitle(stringResource(R.string.vs_sec_device_mapping))
+            MappingPicker(
+                title = stringResource(R.string.vs_map_camera),
+                subtitle = stringResource(R.string.vs_map_camera_sub),
+                selected = s.deviceMapping.camera,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("camera", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(camera = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_microphone),
+                subtitle = stringResource(R.string.vs_map_microphone_sub),
+                selected = s.deviceMapping.microphone,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("microphone", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(microphone = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_gps),
+                subtitle = stringResource(R.string.vs_map_gps_sub),
+                selected = s.deviceMapping.gps,
+                available = setOf(app.aemu.core.DeviceMappingMode.DISABLED)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(gps = it)) }
+            if (s.deviceMapping.gps == app.aemu.core.DeviceMappingMode.VIRTUAL) {
+                GpsProfileFields(s.deviceMapping) { profile -> s = s.withDeviceMapping(profile) }
             }
-            if (img.api in 14..25) {
-                Toggle(stringResource(R.string.vs_microphone), stringResource(R.string.vs_microphone_sub), s.microphone) { s = s.copy(microphone = it) }
-            }
-            if (img.api in 9..25) {
-                Toggle(stringResource(R.string.vs_bluetooth), stringResource(R.string.vs_bluetooth_sub), s.bluetooth) { s = s.copy(bluetooth = it) }
-            }
+            val wifiModes = if (wifiOffered) app.aemu.core.DeviceMappingCapabilities.modes("wifi", img.api)
+                else setOf(app.aemu.core.DeviceMappingMode.DISABLED)
+            MappingPicker(
+                title = stringResource(R.string.vs_map_wifi),
+                subtitle = stringResource(R.string.vs_map_wifi_sub),
+                selected = s.deviceMapping.wifi,
+                available = wifiModes
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(wifi = it)) }
+            if (s.deviceMapping.wifi == app.aemu.core.DeviceMappingMode.VIRTUAL && wifiOffered) WifiFields(s, img.api) { s = it }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_bluetooth),
+                subtitle = stringResource(R.string.vs_map_bluetooth_sub),
+                selected = s.deviceMapping.bluetooth,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("bluetooth", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(bluetooth = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_cellular),
+                subtitle = stringResource(R.string.vs_map_cellular_sub),
+                selected = s.deviceMapping.cellular,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("cellular", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(cellular = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_sensors),
+                subtitle = stringResource(R.string.vs_map_sensors_sub),
+                selected = s.deviceMapping.sensors,
+                available = if (img.api in 9..25 && !img.sensorsOff(s))
+                    app.aemu.core.DeviceMappingCapabilities.modes("sensors", img.api)
+                else setOf(app.aemu.core.DeviceMappingMode.DISABLED)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(sensors = it)) }
+            if (img.api in 9..25 && !img.sensorsOff(s) && s.deviceMapping.sensors == app.aemu.core.DeviceMappingMode.HOST)
+                GyroLockPicker(s.gyroLock) { s = s.copy(gyroLock = it) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_vibration),
+                subtitle = stringResource(R.string.vs_map_vibration_sub),
+                selected = s.deviceMapping.vibration,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("vibration", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(vibration = it)) }
+            MappingPicker(
+                title = stringResource(R.string.vs_map_battery),
+                subtitle = stringResource(R.string.vs_map_battery_sub),
+                selected = s.deviceMapping.battery,
+                available = app.aemu.core.DeviceMappingCapabilities.modes("battery", img.api)
+            ) { s = s.withDeviceMapping(s.deviceMapping.copy(battery = it)) }
+
             if (img.api >= 16) Toggle(stringResource(R.string.vs_skip_setup), stringResource(R.string.vs_skip_setup_sub), s.skipSetupWizard) { s = s.copy(skipSetupWizard = it) }
             if (img.api in 9..25) Toggle(stringResource(R.string.vs_disable_google), stringResource(R.string.vs_disable_google_sub), s.disableGoogleApps) { s = s.copy(disableGoogleApps = it) }
             if (img.api in 9..25) Toggle(stringResource(R.string.vs_no_sensors), stringResource(R.string.vs_no_sensors_sub), img.sensorsOff(s)) { s = s.copy(disableSensors = it) }
-            if (wifiOffered) {
-                Toggle(stringResource(R.string.vs_wifi), stringResource(R.string.vs_wifi_sub), s.wifi) { s = s.copy(wifi = it) }
-                if (s.wifi) WifiFields(s, img.api) { s = it }
-            }
             Toggle(stringResource(R.string.vs_folder_share), stringResource(R.string.vs_folder_share_sub), s.folderShare) { on ->
                 if (on && !FileAccess.granted(ctx)) {
                     if (FileAccess.viaSettings) FileAccess.openSettings(ctx)
@@ -402,7 +451,7 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             StoragePicker(s) { s = it }
             BatterySpoofSettings(s) { s = it }
             DisplaySpoofSettings(s, img.api) { s = it }
-            Toggle(stringResource(R.string.vs_radio), stringResource(R.string.vs_radio_sub), s.radio) { s = s.copy(radio = it) }
+            SectionTitle(stringResource(R.string.vs_sec_cellular_profile))
             if (s.radio) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 OutlinedTextField(value = s.imei, onValueChange = { v -> s = s.copy(imei = v.filter(Char::isDigit).take(15)) },
                     label = { Text("IMEI") }, placeholder = { Text(VmSettings.DEFAULT_IMEI) }, singleLine = true,
@@ -1237,6 +1286,98 @@ private fun OtaSection(img: GuestImage, busy: Boolean, setBusy: (Boolean) -> Uni
                     )
                 }
             }) { Text(stringResource(R.string.vs_ota_confirm_ok)) } },
+        )
+    }
+}
+
+
+@Composable
+private fun MappingPicker(
+    title: String,
+    subtitle: String,
+    selected: app.aemu.core.DeviceMappingMode,
+    available: Set<app.aemu.core.DeviceMappingMode>,
+    onSelect: (app.aemu.core.DeviceMappingMode) -> Unit
+) {
+    fun label(mode: app.aemu.core.DeviceMappingMode) = when (mode) {
+        app.aemu.core.DeviceMappingMode.HOST -> R.string.vs_map_host
+        app.aemu.core.DeviceMappingMode.VIRTUAL -> R.string.vs_map_virtual
+        app.aemu.core.DeviceMappingMode.DISABLED -> R.string.vs_map_disabled
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            app.aemu.core.DeviceMappingMode.entries.forEach { mode ->
+                val enabled = mode in available
+                if (mode == selected) {
+                    Button(
+                        onClick = { onSelect(mode) },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(label(mode))) }
+                } else {
+                    OutlinedButton(
+                        onClick = { onSelect(mode) },
+                        enabled = enabled,
+                        modifier = Modifier.weight(1f)
+                    ) { Text(stringResource(label(mode))) }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun GpsProfileFields(profile: app.aemu.core.DeviceMappingProfile, update: (app.aemu.core.DeviceMappingProfile) -> Unit) {
+    var latitude by remember(profile.gpsLatitude) { mutableStateOf(profile.gpsLatitude.toString()) }
+    var longitude by remember(profile.gpsLongitude) { mutableStateOf(profile.gpsLongitude.toString()) }
+    var accuracy by remember(profile.gpsAccuracyM) { mutableStateOf(profile.gpsAccuracyM.toString()) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            OutlinedTextField(
+                value = latitude,
+                onValueChange = { raw ->
+                    latitude = raw.filter { it.isDigit() || it in "-.," }.take(16)
+                    raw.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in -90.0..90.0 }
+                        ?.let { update(profile.copy(gpsLatitude = it)) }
+                },
+                label = { Text(stringResource(R.string.vs_map_gps_lat)) },
+                supportingText = { Text("-90..90") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+            OutlinedTextField(
+                value = longitude,
+                onValueChange = { raw ->
+                    longitude = raw.filter { it.isDigit() || it in "-.," }.take(16)
+                    raw.replace(',', '.').toDoubleOrNull()?.takeIf { it.isFinite() && it in -180.0..180.0 }
+                        ?.let { update(profile.copy(gpsLongitude = it)) }
+                },
+                label = { Text(stringResource(R.string.vs_map_gps_lon)) },
+                supportingText = { Text("-180..180") },
+                singleLine = true,
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
+            )
+        }
+        OutlinedTextField(
+            value = accuracy,
+            onValueChange = { raw ->
+                accuracy = raw.filter { it.isDigit() || it in ".," }.take(8)
+                raw.replace(',', '.').toFloatOrNull()?.takeIf { it.isFinite() && it in 1f..10_000f }
+                    ?.let { update(profile.copy(gpsAccuracyM = it)) }
+            },
+            label = { Text(stringResource(R.string.vs_map_gps_accuracy)) },
+            supportingText = { Text(stringResource(R.string.vs_map_gps_accuracy_sub)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
         )
     }
 }

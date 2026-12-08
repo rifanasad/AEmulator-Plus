@@ -34,6 +34,10 @@ data class VmSettings(
     val vpn: Boolean = true,
     /** ADB over the network (AdbServer) was switched on for this VM: it is started again once the guest's adbd is up at every boot. Set from the ADB dialog, not the settings sheet. */
     val adbNet: Boolean = false,
+    /** Public ADB host keys explicitly approved for this VM. Each value is the canonical Base64 RSA token. */
+    val adbTrustedKeys: List<String> = emptyList(),
+    /** Unapproved host keys waiting for an explicit user decision in the ADB dialog. */
+    val adbPendingKeys: List<String> = emptyList(),
     val lowRam: Boolean = false,
     /** How eagerly the host kills cached guest processes: a [MemoryMode] id (light, medium, aggressive). Applies at the next full VM boot. */
     val memoryMode: String = MemoryMode.DEFAULT.id,
@@ -82,6 +86,8 @@ data class VmSettings(
     val microphone: Boolean = false,
     /** Experimental host Bluetooth passthrough (scan, RFCOMM, GATT); applies at the next full VM boot. */
     val bluetooth: Boolean = false,
+    /** Per-VM source policy for camera, audio, GPS, Wi-Fi, Bluetooth, cellular, sensors, vibration and battery. */
+    val deviceMapping: DeviceMappingProfile = DeviceMappingProfile(),
     /** Debug: let SurfaceFlinger's fatal signals reach the firmware's own crash handler (tombstone in logcat) instead of the runner's short report. */
     val sfTombstone: Boolean = false,
     /** Magisk root (arm64 guests on the native engine): the host starts the daemon at boot, see [MagiskCore]; applies at the next full VM boot. */
@@ -241,10 +247,16 @@ data class VmSettings(
     /** HDR types the display claims ([HdrSupport.id]); blank = none. */
     val hdr: String = "",
 ) {
+    fun withDeviceMapping(profile: DeviceMappingProfile): VmSettings =
+        profile.applyTo(this).copy(deviceMapping = profile)
+
     fun toJson(): JSONObject = JSONObject()
         .put("width", width).put("height", height).put("density", density)
         .put("gpu", gpu).put("hwui", hwui).put("jit", jit).put("fullDexopt", fullDexopt).put("fbHz", fbHz)
-        .put("touchHz", touchHz).put("netProxy", netProxy).put("netDebug", netDebug).put("vpn", vpn).put("adbNet", adbNet).put("lowRam", lowRam).put("memoryMode", memoryMode)
+        .put("touchHz", touchHz).put("netProxy", netProxy).put("netDebug", netDebug).put("vpn", vpn).put("adbNet", adbNet)
+        .put("adbTrustedKeys", JSONArray(AdbAuth.normalizeKeys(adbTrustedKeys, 16)))
+        .put("adbPendingKeys", JSONArray(AdbAuth.normalizeKeys(adbPendingKeys, 8)))
+        .put("lowRam", lowRam).put("memoryMode", memoryMode)
         .put("showFrame", showFrame).put("showNavBar", showNavBar)
         .put("hideMenuButton", hideMenuButton)
         .put("navButtons", NavControls.encode(NavControls.parse(navButtons)))
@@ -258,6 +270,7 @@ data class VmSettings(
         .put("camera", camera)
         .put("microphone", microphone)
         .put("bluetooth", bluetooth)
+        .put("deviceMapping", deviceMapping.toJson())
         .put("sfTombstone", sfTombstone)
         .put("magisk", magisk)
         .put("motionSensors", motionSensors).put("disableSensors", disableSensors).put("guestNavBar", guestNavBar).put("gyroLock", gyroLock).put("hostResolution", hostResolution).put("skinResolution", skinResolution)
@@ -412,7 +425,7 @@ data class VmSettings(
         fun fromJson(o: JSONObject?): VmSettings {
             if (o == null) return VmSettings()
             val d = VmSettings()
-            return VmSettings(
+            val parsed = VmSettings(
                 width = o.optInt("width", d.width),
                 height = o.optInt("height", d.height),
                 density = o.optInt("density", d.density),
@@ -426,6 +439,12 @@ data class VmSettings(
                 netDebug = o.optBoolean("netDebug", d.netDebug),
                 vpn = o.optBoolean("vpn", d.vpn),
                 adbNet = o.optBoolean("adbNet", d.adbNet),
+                adbTrustedKeys = o.optJSONArray("adbTrustedKeys")?.let { a ->
+                    AdbAuth.normalizeKeys((0 until minOf(a.length(), 64)).map { a.optString(it) }, 16)
+                } ?: emptyList(),
+                adbPendingKeys = o.optJSONArray("adbPendingKeys")?.let { a ->
+                    AdbAuth.normalizeKeys((0 until minOf(a.length(), 64)).map { a.optString(it) }, 8)
+                } ?: emptyList(),
                 lowRam = o.optBoolean("lowRam", d.lowRam),
                 memoryMode = MemoryMode.parse(o.optString("memoryMode", d.memoryMode)).id,
                 showFrame = o.optBoolean("showFrame", d.showFrame),
@@ -518,6 +537,8 @@ data class VmSettings(
                 useArtBootImage = o.optBoolean("useArtBootImage", d.useArtBootImage),
                 disableDex2oat = o.optBoolean("disableDex2oat", d.disableDex2oat),
             )
+            val profile = DeviceMappingProfile.fromJson(o.optJSONObject("deviceMapping"), parsed)
+            return profile.applyTo(parsed).copy(deviceMapping = profile)
         }
     }
 }

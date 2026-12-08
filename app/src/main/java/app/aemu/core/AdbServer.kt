@@ -28,6 +28,9 @@ class AdbServer(private val vm: GuestVm) {
         private set
     private var server: ServerSocket? = null
     private val conns = ConcurrentHashMap.newKeySet<Socket>()
+    private val activeConnections = ConcurrentHashMap.newKeySet<Conn>()
+    private val waitingForApproval = ConcurrentHashMap<String, MutableSet<Conn>>()
+    private val connectionSlots = Semaphore(MAX_CONNECTIONS)
 
     val running get() = server != null
 
@@ -40,10 +43,24 @@ class AdbServer(private val vm: GuestVm) {
             thread(name = "adb-accept", isDaemon = true) {
                 while (!s.isClosed) {
                     val c = runCatching { s.accept() }.getOrNull() ?: break
+                    if (!connectionSlots.tryAcquire()) {
+                        vm.log("adb: connection limit reached; rejected new client")
+                        runCatching { c.close() }
+                        continue
+                    }
                     conns.add(c)
+                    val connection = Conn(c)
+                    activeConnections.add(connection)
                     thread(name = "adb-conn", isDaemon = true) {
-                        runCatching { Conn(c).run() }.onFailure { if (!s.isClosed) vm.log("adb: ${it.message}") }
-                        conns.remove(c); runCatching { c.close() }
+                        try {
+                            runCatching { connection.run() }.onFailure { if (!s.isClosed) vm.log("adb: ${it.message}") }
+                        } finally {
+                            connection.forgetPending()
+                            activeConnections.remove(connection)
+                            conns.remove(c)
+                            runCatching { c.close() }
+                            connectionSlots.release()
+                        }
                     }
                 }
             }
@@ -68,11 +85,98 @@ class AdbServer(private val vm: GuestVm) {
     /** The saved choice for this VM (the image file, not [GuestVm.settings], which was read when the VM object was made). */
     fun savedEnabled(): Boolean = runCatching { ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbNet }.getOrNull() ?: false
 
+    fun hostKeyFingerprint(value: String): String = AdbAuth.fingerprint(value)
+
+    fun trustedHostKeys(): List<String> =
+        runCatching { AdbAuth.normalizeKeys(ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbTrustedKeys.orEmpty(), 16) }.getOrDefault(emptyList())
+
+    fun pendingHostKeys(): List<String> =
+        runCatching { AdbAuth.normalizeKeys(ImageStore.get(vm.ctx, vm.img.id)?.settings?.adbPendingKeys.orEmpty(), 8) }.getOrDefault(emptyList())
+
+    /** Approves one host key for this VM and resumes transports waiting for that exact key. */
+    fun approveHostKey(value: String): Boolean {
+        val key = AdbAuth.canonicalPublicKey(value) ?: return false
+        var saved = false
+        runCatching {
+            ImageStore.update(vm.ctx, vm.img.id) { image ->
+                val existing = AdbAuth.normalizeKeys(image.settings.adbTrustedKeys, 16)
+                if (key in existing || existing.size < 16) {
+                    saved = true
+                    image.copy(settings = image.settings.copy(
+                        adbTrustedKeys = AdbAuth.normalizeKeys(existing + key, 16),
+                        adbPendingKeys = image.settings.adbPendingKeys.filterNot { AdbAuth.canonicalPublicKey(it) == key }
+                    ))
+                } else image
+            }
+        }.onFailure { vm.log("adb: cannot save trusted host key: ${it.message}") }
+        if (!saved) return false
+        waitingForApproval.remove(key)?.toList()?.forEach { it.keyApproved(key) }
+        vm.log("adb: approved host key ${AdbAuth.fingerprint(key)}")
+        return true
+    }
+
+    /** Rejects a pending key and closes transports that requested it. */
+    fun rejectHostKey(value: String): Boolean {
+        val key = AdbAuth.canonicalPublicKey(value) ?: return false
+        var saved = false
+        runCatching {
+            ImageStore.update(vm.ctx, vm.img.id) { image ->
+                saved = true
+                image.copy(settings = image.settings.copy(
+                    adbPendingKeys = image.settings.adbPendingKeys.filterNot { AdbAuth.canonicalPublicKey(it) == key }
+                ))
+            }
+        }.onFailure { vm.log("adb: cannot reject pending host key: ${it.message}") }
+        waitingForApproval.remove(key)?.toList()?.forEach { it.shutdown() }
+        if (saved) vm.log("adb: rejected host key ${AdbAuth.fingerprint(key)}")
+        return saved
+    }
+
+    /** Revokes one approved host key and immediately disconnects sessions authenticated with it. */
+    fun revokeHostKey(value: String): Boolean {
+        val key = AdbAuth.canonicalPublicKey(value) ?: return false
+        var saved = false
+        runCatching {
+            ImageStore.update(vm.ctx, vm.img.id) { image ->
+                saved = true
+                image.copy(settings = image.settings.copy(
+                    adbTrustedKeys = image.settings.adbTrustedKeys.filterNot { AdbAuth.canonicalPublicKey(it) == key }
+                ))
+            }
+        }.onFailure { vm.log("adb: cannot revoke host key: ${it.message}") }
+        if (saved) {
+            activeConnections.filter { it.authenticatedKey == key }.forEach { it.shutdown() }
+            vm.log("adb: revoked host key ${AdbAuth.fingerprint(key)}")
+        }
+        return saved
+    }
+
+    private fun recordPendingHostKey(key: String): Boolean {
+        var recorded = false
+        val result = runCatching {
+            ImageStore.update(vm.ctx, vm.img.id) { image ->
+                val pending = AdbAuth.normalizeKeys(image.settings.adbPendingKeys, 8)
+                when {
+                    key in pending -> { recorded = true; image }
+                    pending.size < 8 -> {
+                        recorded = true
+                        image.copy(settings = image.settings.copy(adbPendingKeys = pending + key))
+                    }
+                    else -> image
+                }
+            }
+        }
+        result.exceptionOrNull()?.let { vm.log("adb: cannot save pending host key: ${it.message}") }
+        return recorded && result.getOrNull() != null
+    }
+
     fun stop() {
         val s = server ?: return
         server = null; port = 0
         runCatching { s.close() }
+        activeConnections.forEach { it.shutdown() }
         conns.forEach { runCatching { it.close() } }
+        waitingForApproval.clear()
         vm.log("adb: stopped")
     }
 
@@ -84,6 +188,12 @@ class AdbServer(private val vm: GuestVm) {
         private var maxData = 4096
         private var nextId = 1
         private val streams = ConcurrentHashMap<Int, Stream>()
+        @Volatile private var authenticated = false
+        @Volatile var authenticatedKey: String? = null
+            private set
+        @Volatile private var pendingKey: String? = null
+        @Volatile private var token: ByteArray? = null
+        private var authAttempts = 0
 
         fun run() {
             sock.tcpNoDelay = true
@@ -92,24 +202,112 @@ class AdbServer(private val vm: GuestVm) {
                 if (!readFully(input, h)) break
                 val b = ByteBuffer.wrap(h).order(ByteOrder.LITTLE_ENDIAN)
                 val cmd = b.int; val a0 = b.int; val a1 = b.int; val len = b.int
+                val checksum = b.int; val magic = b.int
+                // Reject malformed or oversized packets before allocating attacker-controlled buffers.
+                if (!AdbPacketPolicy.validHeader(cmd, len, magic)) {
+                    vm.log("adb: rejected malformed packet (len=$len)")
+                    break
+                }
                 val data = ByteArray(len)
                 if (len > 0 && !readFully(input, data)) break
+                if (!AdbPacketPolicy.validChecksum(data, checksum)) {
+                    vm.log("adb: rejected packet with invalid checksum")
+                    break
+                }
                 when (cmd) {
                     CNXN -> {
-                        maxData = a1.coerceIn(4096, 1024 * 1024)
-                        val p = vm.props
-                        val banner = "device::ro.product.name=${p.get("ro.product.name") ?: "aemu"};" +
-                            "ro.product.model=${p.get("ro.product.model") ?: vm.img.name};" +
-                            "ro.product.device=${p.get("ro.product.device") ?: "aemu"};\u0000"
-                        send(CNXN, VERSION, maxData, banner.toByteArray())
+                        maxData = a1.coerceIn(4096, AdbPacketPolicy.MAX_PACKET_BYTES)
+                        if (authenticated) sendConnected() else if (token == null) requestAuthToken()
                     }
-                    OPEN -> open(a0, String(data).trimEnd('\u0000'))
-                    OKAY -> streams[a1]?.acked(a0)
-                    WRTE -> streams[a1]?.let { it.feed(data); send(OKAY, it.local, it.remote) }
-                    CLSE -> streams.remove(a1)?.closedByPeer()
+                    AUTH -> when (a0) {
+                        AUTH_SIGNATURE -> {
+                            val challenge = token ?: continue
+                            val key = trustedHostKeys().firstOrNull { AdbAuth.verify(challenge, data, it) }
+                            if (key != null) {
+                                authenticated = true
+                                authenticatedKey = key
+                                token = null
+                                authAttempts = 0
+                                forgetPending()
+                                vm.log("adb: authenticated host ${AdbAuth.fingerprint(key)}")
+                                sendConnected()
+                            } else {
+                                authAttempts++
+                                if (authAttempts > MAX_AUTH_ATTEMPTS) {
+                                    vm.log("adb: authentication attempt limit reached")
+                                    shutdown()
+                                    return
+                                }
+                                requestAuthToken()
+                            }
+                        }
+                        AUTH_RSAPUBLICKEY -> {
+                            val key = AdbAuth.canonicalPublicKey(String(data, Charsets.UTF_8).trimEnd('\u0000'))
+                            if (key == null) {
+                                vm.log("adb: rejected malformed host public key")
+                                shutdown()
+                                return
+                            }
+                            if (key in trustedHostKeys()) {
+                                requestAuthToken()
+                            } else if (recordPendingHostKey(key)) {
+                                pendingKey = key
+                                waitingForApproval.computeIfAbsent(key) { ConcurrentHashMap.newKeySet<Conn>() }.add(this)
+                                vm.log("adb: host key awaiting approval ${AdbAuth.fingerprint(key)}")
+                            } else {
+                                vm.log("adb: pending host-key limit reached; rejected ${AdbAuth.fingerprint(key)}")
+                                shutdown()
+                                return
+                            }
+                        }
+                    }
+                    OPEN -> {
+                        if (!authenticated) { send(CLSE, 0, a0); continue }
+
+                        if (streams.size >= MAX_STREAMS) send(CLSE, 0, a0)
+                        else open(a0, String(data).trimEnd('\u0000'))
+                    }
+                    OKAY -> if (authenticated) streams[a1]?.acked(a0)
+                    WRTE -> if (authenticated) streams[a1]?.let { it.feed(data); send(OKAY, it.local, it.remote) }
+                    CLSE -> if (authenticated) streams.remove(a1)?.closedByPeer()
                 }
             }
             streams.values.forEach { it.closedByPeer() }
+        }
+
+        @Synchronized private fun requestAuthToken() {
+            val challenge = ByteArray(20).also { java.security.SecureRandom().nextBytes(it) }
+            token = challenge
+            send(AUTH, AUTH_TOKEN, 0, challenge)
+        }
+
+        @Synchronized private fun sendConnected() {
+            if (!authenticated || sock.isClosed) return
+            val p = vm.props
+            val banner = "device::ro.product.name=${p.get("ro.product.name") ?: "aemu"};" +
+                "ro.product.model=${p.get("ro.product.model") ?: vm.img.name};" +
+                "ro.product.device=${p.get("ro.product.device") ?: "aemu"};\u0000"
+            send(CNXN, VERSION, maxData, banner.toByteArray())
+        }
+
+        @Synchronized fun keyApproved(key: String) {
+            if (pendingKey != key || sock.isClosed) return
+            forgetPending()
+            requestAuthToken()
+        }
+
+        fun forgetPending() {
+            val key = pendingKey ?: return
+            pendingKey = null
+            waitingForApproval[key]?.let { set ->
+                set.remove(this)
+                if (set.isEmpty()) waitingForApproval.remove(key, set)
+            }
+        }
+
+        fun shutdown() {
+            streams.values.forEach { it.closedByPeer() }
+            runCatching { sock.close() }
         }
 
         @Synchronized fun send(cmd: Int, a0: Int, a1: Int, data: ByteArray = EMPTY, off: Int = 0, len: Int = data.size) {
@@ -318,20 +516,29 @@ class AdbServer(private val vm: GuestVm) {
         val sd = Sdcard.hostDir(vm.paths)
         if (sd != null) for (pre in Sdcard.guestPaths(vm.img)) {
             val g = "/$pre"
-            if (p == g) return sd
-            if (p.startsWith("$g/")) return File(sd, p.removePrefix("$g/"))
+            if (p == g) return AdbSyncPathPolicy.resolveUnder(sd, "")
+            if (p.startsWith("$g/")) return AdbSyncPathPolicy.resolveUnder(sd, p.removePrefix("$g/"))
         }
-        return if (p == "/") vm.paths.root else File(vm.paths.root, p.removePrefix("/"))
+        return AdbSyncPathPolicy.resolveUnder(vm.paths.root, p.removePrefix("/"))
     }
 
     private fun sync(s: Stream) {
         val i = s.inp
         val o = java.io.BufferedOutputStream(s.out, 512 * 1024)
         val h = ByteArray(8)
+        fun fail(message: String) {
+            val bytes = message.toByteArray()
+            o.write(id4("FAIL")); o.write(le4(bytes.size)); o.write(bytes); o.flush()
+        }
         while (true) {
             if (!readFully(i, h)) break
             val id = String(h, 0, 4, Charsets.ISO_8859_1)
             val len = le(h, 4)
+            if (!AdbPacketPolicy.validSyncArgumentLength(len)) {
+                vm.log("adb: rejected sync argument length $len")
+                fail("invalid sync argument length $len")
+                return
+            }
             val arg = ByteArray(len).also { if (!readFully(i, it)) return }
             when (id) {
                 "STAT" -> {
@@ -361,6 +568,12 @@ class AdbServer(private val vm: GuestVm) {
                     while (true) {
                         if (!readFully(i, h)) { fo?.close(); return }
                         val cid = String(h, 0, 4, Charsets.ISO_8859_1); val n = le(h, 4)
+                        if (!AdbPacketPolicy.validSyncDataLength(n)) {
+                            err = "invalid sync data length $n"
+                            fo?.close()
+                            fail(err!!)
+                            return
+                        }
                         if (cid == "DATA") {
                             val chunk = ByteArray(n); if (!readFully(i, chunk)) { fo?.close(); return }
                             if (fo != null && err == null) runCatching { fo.write(chunk) }.onFailure { err = it.message }
@@ -409,7 +622,14 @@ class AdbServer(private val vm: GuestVm) {
         private const val OKAY = 0x59414b4f
         private const val WRTE = 0x45545257
         private const val CLSE = 0x45534c43
+        private const val AUTH = 0x48545541
+        private const val AUTH_TOKEN = 1
+        private const val AUTH_SIGNATURE = 2
+        private const val AUTH_RSAPUBLICKEY = 3
         private const val VERSION = 0x01000000
+        private const val MAX_STREAMS = 32
+        private const val MAX_CONNECTIONS = 8
+        private const val MAX_AUTH_ATTEMPTS = 32
         private val EMPTY = ByteArray(0)
 
         private fun readFully(i: InputStream, b: ByteArray): Boolean {

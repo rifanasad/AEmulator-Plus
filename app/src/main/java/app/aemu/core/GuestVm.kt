@@ -66,7 +66,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
      * GL library (assets/engines/kk-x86/libGLES.so) exists: a guest that is told about a GPU it cannot reach loops in
      * EGL, so the GPU and hardware UI options are off for it meanwhile (software rendering in the guest).
      */
-    val settings = img.settings.let { s ->
+    val settings = img.settings.withDeviceMapping(img.settings.deviceMapping).let { s ->
         // Added for AEmulator Plus (2026-11-14): an x86 / x86-64 guest runs under the translator, which cannot keep the JIT's code cache
         // (one memfd mapped twice) coherent: Android 10 x86-64 SystemUI died on every start in "oat_quick_method_header.cc:44 Failed to
         // find Dex offset for PC offset 0x5b ... TunerServiceImpl.addTunable" and com.android.phone aborted in "Could not find dex_pc",
@@ -186,6 +186,12 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     private val liveStatus = LiveVmStatus(ctx.filesDir, slot)
     private fun setState(s: State) {
         state = s
+        // Only a fully booted Android system resets the process-recovery budget. Recovery and
+        // charging images enter RUNNING as soon as their native UI starts, which is not a stable boot.
+        if (s == State.RUNNING && !recoveryMode && !lowPowerBoot && !nativeBoot) {
+            runCatching { VmRecoveryRecordStore.markStable(ctx, slot, img.id) }
+            runCatching { location.start() }.onFailure { log("location: start failed: " + it.message) }
+        }
         runCatching { liveStatus.publish(img.id, VmUiPolicy.active(s.name)) }
             .onFailure { log("library status: ${it.message}") }
         stateListeners.forEach { runCatching { it(s) } }
@@ -236,21 +242,23 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     fun micVisible(visible: Boolean) { microphone.visible(visible) }
     val bluetoothSupported get() = engine == Engine.KK && img.api in 9..25 && !recoveryMode && !nativeUi
     private val bluetooth = BluetoothBridge(ctx, paths, { settings.bluetooth && bluetoothSupported }, ::log)
+    private val location = GuestLocationBridge(ctx, img.api, settings.deviceMapping, ::guestShell, ::log)
+    fun locationVisible(visible: Boolean) { location.visible(visible) }
     val wifiSupported get() = WifiEmu.supported(engine, img.api, recoveryMode, nativeUi)
     // 2.x пишет в /dev/eac через AudioHardwareGeneric на 44,1 кГц, HAL 4.x движка — на 48 кГц
     val audio = AudioOut(paths, ::log, if (img.api < 14) 44100 else AudioOut.RATE,
         if (TreeFixer.isMtkAudio(paths.root)) "dev/aemu_pcm" else "dev/eac")
     /** CDMA modem or GSM, decided once per start: the modem and the guest's telephony properties must agree */
-    private val cdmaPlan = CdmaMode.plan(img.settings, img.api, paths)
+    private val cdmaPlan = CdmaMode.plan(settings, img.api, paths)
     private fun newRil(sim: SimCard, slot: Int) = RilStub(
-        paths, ::log, img.settings.imei.ifBlank { VmSettings.DEFAULT_IMEI }, img.api,
-        VmSettings.cleanBaseband(img.settings.baseband).ifBlank { VmSettings.defaultBaseband(img.api) },
-        img.settings.networkType, sim, cdmaPlan.cdma, cdmaPlan.lteOnCdma,
+        paths, ::log, settings.imei.ifBlank { VmSettings.DEFAULT_IMEI }, img.api,
+        VmSettings.cleanBaseband(settings.baseband).ifBlank { VmSettings.defaultBaseband(img.api) },
+        settings.networkType, sim, cdmaPlan.cdma, cdmaPlan.lteOnCdma,
         modernHal = slot == 0 && NetworkType.modernHalAvailable(ctx, img) && !isPure32Tree(paths.root),
         slot = slot
     )
-    val ril = newRil(img.settings.sim, 0)
-    private val secondaryRil = if (img.settings.dualSim && img.api in 19..25) newRil(img.settings.sim2, 1) else null
+    val ril = newRil(settings.sim, 0)
+    private val secondaryRil = if (settings.dualSim && settings.radio && img.api in 19..25) newRil(settings.sim2, 1) else null
     // vold speaks the 6.0 volume protocol when the tree is 6.0 inside, whatever API a preview build reports
     // Added for AEmulator Plus (2026-11-30): MountService 4.x looks every volume vold reports up in the firmware's storage_list.xml and
     // calls volume.getPath() on the result without a null check (NPE in updatePublicVolumeState, "FATAL EXCEPTION IN SYSTEM PROCESS:
@@ -475,6 +483,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         input.serve()
         frames.serve()
         power.writeText("")
+        Keeper.hold(ctx, img.name, img.id, recoveryMode, lowPowerBoot)
         bootAt = System.currentTimeMillis()
         setState(State.BOOTING)
         services.forEach { service ->
@@ -553,7 +562,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         input.serve()
         frames.serve()
         runCatching { power.writeText(""); power.setWritable(true, false) }
-        Keeper.hold(ctx, img.name)
+        Keeper.hold(ctx, img.name, img.id, recoveryMode, lowPowerBoot)
         bootAt = System.currentTimeMillis()
         bootDoneAt = 0
         setState(State.BOOTING)
@@ -670,6 +679,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         val r = RecoveryImage.dir(paths)
         runCatching { File(r, "tmp/recovery.log").delete() }
         runCatching { File(paths.bin, "recovery.trace").delete() }
+        Keeper.hold(ctx, img.name, img.id, recovery = true, lowPower = lowPowerBoot)
         // debugging: run/recovery.strace traces the guest's system calls into run/recovery.trace
         val trace = if (File(paths.bin, "recovery.strace").exists()) {
             log("recovery: tracing system calls into run/recovery.trace")
@@ -1641,7 +1651,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             it.userQemuArgs = s.qemuArgs
         }
         runnerRef = r
-        Keeper.hold(ctx, img.name)
+        Keeper.hold(ctx, img.name, img.id, recoveryMode, lowPowerBoot)
 
         watchFb0()
         bootAt = System.currentTimeMillis()
@@ -4574,6 +4584,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             step("vibration") { vibration.stop() }
             step("battery", 8_000) { battery.stop() }
             step("folderShare", 8_000) { folderShare?.stop(); folderShare = null }
+            step("location") { location.stop() }
             step("camera") { camera.stop() }
             step("microphone") { microphone.stop() }
             step("bluetooth") { bluetooth.stop() }
@@ -4605,6 +4616,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             step("stubs") { extraStubs.forEach { it.stop() }; extraStubs.clear() }
             step("lmk") { lmk?.stop(); lmk = null }
         } finally {
+            runCatching { VmRecoveryRecordStore.clear(ctx, slot, img.id) }
             runCatching { Keeper.release(ctx) }
             setState(State.STOPPED)
         }

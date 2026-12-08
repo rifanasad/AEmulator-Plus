@@ -202,20 +202,72 @@ import androidx.compose.material.icons.rounded.AspectRatio
 /** Каждый процесс :vm / :vmN держит ровно одну машину (у каждой машины свой процесс, см. VmSlots). */
 object VmHost {
     @Volatile var vm: GuestVm? = null
+    private var recoveryGeneration = 0L
+
+    /**
+     * Recreates a VM after Android restarts the sticky foreground Keeper with a null Intent.
+     * This is a bounded cold boot from the VM's disk image, not a RAM/device-state restore.
+     */
+    @Synchronized fun recover(ctx: Context): Boolean {
+        if (vm != null) return true
+        val slot = VmSlots.current()
+        val requested = app.aemu.core.VmRecoveryRecordStore.read(ctx, slot) ?: return false
+        val snapshot = VmSlots.snapshot(ctx)
+        val owner = snapshot.owner[slot]
+        if (owner != null && owner != requested.imageId) {
+            android.util.Log.e("AEmulator", "Refusing VM recovery: slot $slot belongs to $owner, not ${requested.imageId}")
+            app.aemu.core.VmRecoveryRecordStore.clear(ctx, slot, requested.imageId)
+            return false
+        }
+        val stored = ImageStore.get(ctx, requested.imageId)
+        if (stored == null) {
+            android.util.Log.e("AEmulator", "Cannot recover VM: image ${requested.imageId} no longer exists")
+            app.aemu.core.VmRecoveryRecordStore.clear(ctx, slot, requested.imageId)
+            return false
+        }
+        val attempt = app.aemu.core.VmRecoveryRecordStore.beginRecovery(ctx, slot) ?: run {
+            android.util.Log.e("AEmulator", "VM cold-recovery budget exhausted for slot $slot")
+            return false
+        }
+        val img = runCatching {
+            app.aemu.importer.Analyzer.refresh(ctx, stored).let { refreshed ->
+                refreshed.effective(app.aemu.core.BinderProtocol.wants8(app.aemu.core.VmPaths(ctx, refreshed.id)))
+            }
+        }.getOrElse {
+            android.util.Log.e("AEmulator", "Cannot refresh VM image during recovery", it)
+            app.aemu.core.VmRecoveryRecordStore.clear(ctx, slot, requested.imageId)
+            return false
+        }
+        val restored = GuestVm(ctx.applicationContext, img, attempt.lowPower).also { it.recoveryMode = attempt.recovery }
+        vm = restored
+        VmSlots.adopt(ctx, img.id)
+        val generation = ++recoveryGeneration
+        val delayMs = app.aemu.core.VmRecoveryPolicy.backoffMillis(attempt.attempts)
+        restored.log("host process restarted; scheduled bounded cold recovery attempt ${attempt.attempts}/${app.aemu.core.VmRecoveryPolicy.MAX_ATTEMPTS} in ${delayMs}ms")
+        thread(name = "vm-cold-recovery") {
+            if (delayMs > 0) Thread.sleep(delayMs)
+            // A notification tap may already have started boot, or the user may have explicitly shut this VM down.
+            if (generation == recoveryGeneration && vm === restored && restored.state == GuestVm.State.STOPPED)
+                restored.boot()
+        }
+        return true
+    }
 
     /**
      * Turns this process's machine off and takes the process with it. Works without the machine's window (a tab minimized,
      * or a shutdown asked for from another tab): the window, if there is one, is told to close first.
      */
-    fun shutdown(ctx: Context) {
+    @Synchronized fun shutdown(ctx: Context) {
+        recoveryGeneration++
         val v = vm
-        val id = v?.img?.id
-        val app = ctx.applicationContext
-        if (id != null) TabRegistry.close(app, id)
+        val appContext = ctx.applicationContext
+        val id = v?.img?.id ?: app.aemu.core.VmRecoveryRecordStore.read(appContext, VmSlots.current())?.imageId
+        if (id != null) TabRegistry.close(appContext, id)
         thread(name = "vm-shutdown") {
             runCatching { v?.stop() }
+            app.aemu.core.VmRecoveryRecordStore.clear(appContext, VmSlots.current(), id)
             vm = null
-            // GL-мост нельзя поднять повторно в том же процессе — процесс уходит вместе с машиной
+            // GL bridge cannot be raised again in the same process: shut the process down with the machine.
             Thread.sleep(300)
             android.os.Process.killProcess(android.os.Process.myPid())
         }
@@ -278,6 +330,8 @@ open class VmActivity : ComponentActivity() {
     private var vmRoot: FrameLayout? = null
     /** the tab bar above the guest (the same bar is in the library and in every machine's window) */
     private var tabStripView: ComposeView? = null
+    private var controlOverlayView: ComposeView? = null
+    private var dropVisibilityBeforePip: Int? = null
     /** Added for AEmulator Plus, 2026-11-12: the tab bar is folded away (full screen, the guest goes up under the camera cut-out) */
     private var tabBarHidden by mutableStateOf(false)
     /** true in the translucent windows (VmOverlayActivity*): the machine on top in a tab of two */
@@ -315,6 +369,14 @@ open class VmActivity : ComponentActivity() {
             result[android.Manifest.permission.RECORD_AUDIO]?.let { granted ->
                 vm.log("microphone: host permission ${if (granted) "granted" else "denied"}")
                 if (!granted) toast(getString(R.string.microphone_permission_denied))
+            }
+            val locationKeys = setOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (result.keys.any { it in locationKeys }) {
+                val granted = locationKeys.any { result[it] == true } ||
+                    checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+                    checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                vm.log("location: host permission ${if (granted) "granted" else "denied"}")
+                if (!granted) toast(getString(R.string.vm_location_permission_denied))
             }
             val bluetooth = result.filterKeys { it in BluetoothPermissions.required() }
             if (bluetooth.isNotEmpty()) {
@@ -502,6 +564,7 @@ open class VmActivity : ComponentActivity() {
         root.addView(cutoutView, FrameLayout.LayoutParams(0, 0))
         applyVmTheme()
         val overlay = ComposeView(this).apply { setContent { AemuTheme(forceDark = true) { Overlay() } } }
+        controlOverlayView = overlay
         root.addView(overlay, FrameLayout.LayoutParams(-1, -1))
         // corner grips of the resize mode: above everything, only touches that start on a grip are taken
         resizeOverlay = ScreenResizeOverlay(this).apply {
@@ -666,6 +729,12 @@ open class VmActivity : ComponentActivity() {
                 checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                 add(android.Manifest.permission.RECORD_AUDIO)
             if (s.bluetooth && vm.bluetoothSupported) addAll(BluetoothPermissions.missing(this@VmActivity))
+            if (s.deviceMapping.gps == app.aemu.core.DeviceMappingMode.HOST && vm.img.api in 30..37) {
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    add(android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                if (checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    add(android.Manifest.permission.ACCESS_FINE_LOCATION)
+            }
         }
         if (needed.isNotEmpty() && (vm.state == GuestVm.State.STOPPED || vm.state == GuestVm.State.FAILED)) {
             hostPermissions.launch(needed.toTypedArray())
@@ -695,9 +764,18 @@ open class VmActivity : ComponentActivity() {
         applyTabBar()
         applyVmTheme()
         applyCutoutBarrier()
+        applyFloatingWindowUi(isInPictureInPictureMode)
         if (::vm.isInitialized && guestOnTexture) texSurface?.let { if (it.isValid && vm.surface == null) vm.surface = it }
         orientationListener?.enable()
-        if (::vm.isInitialized) { vm.cameraVisible(true); vm.micVisible(true); vm.motionVisible(true); if (vm.engine == Engine.N64) vm.sensors.resume(true) }
+        if (::vm.isInitialized) {
+            vm.cameraVisible(true); vm.micVisible(true); vm.motionVisible(true); vm.locationVisible(true)
+            if (vm.engine == Engine.N64) vm.sensors.resume(true)
+        }
+    }
+
+    override fun onPictureInPictureModeChanged(inPip: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPip, newConfig)
+        applyFloatingWindowUi(inPip)
     }
 
     override fun onPause() {
@@ -705,7 +783,7 @@ open class VmActivity : ComponentActivity() {
         orientationListener?.disable()
         heldNavKeys.releaseAll()
         // a window of a split stays on screen (paused, not stopped) while the other is in front: its machine keeps its feeds
-        if (::vm.isInitialized && panePos == null) hideFeeds()
+        if (::vm.isInitialized && panePos == null && !isInPictureInPictureMode) hideFeeds()
         super.onPause()
     }
 
@@ -718,7 +796,7 @@ open class VmActivity : ComponentActivity() {
     }
 
     private fun hideFeeds() {
-        vm.cameraVisible(false); vm.micVisible(false); vm.motionVisible(false)
+        vm.cameraVisible(false); vm.micVisible(false); vm.motionVisible(false); vm.locationVisible(false)
         if (vm.engine == Engine.N64) vm.sensors.resume(false)
     }
 
@@ -833,6 +911,8 @@ open class VmActivity : ComponentActivity() {
         tabCloseReceiver?.let { runCatching { unregisterReceiver(it) } }
         tabCloseReceiver = null
         tabStripView = null
+        controlOverlayView = null
+        dropVisibilityBeforePip = null
         orientationListener?.disable()
         vmRoot = null
         heldNavKeys.releaseAll()
@@ -880,6 +960,38 @@ open class VmActivity : ComponentActivity() {
 
     /** one tab bar per screen: the bottom half has none (left and right halves both touch the top); the person can fold it away */
     private fun tabBarShown() = panePos != 'B' && !tabBarHidden
+
+    private fun applyFloatingWindowUi(inPip: Boolean) {
+        controlOverlayView?.visibility = if (inPip) View.GONE else View.VISIBLE
+        resizeOverlay?.visibility = if (inPip || !resizeMode) View.GONE else View.VISIBLE
+        if (inPip) {
+            if (dropVisibilityBeforePip == null) dropVisibilityBeforePip = dropView?.visibility
+            dropView?.visibility = View.GONE
+            tabStripView?.visibility = View.GONE
+        } else {
+            dropVisibilityBeforePip?.let { dropView?.visibility = it }
+            dropVisibilityBeforePip = null
+            applyTabBar()
+        }
+    }
+
+    @SuppressLint("NewApi")
+    private fun enterFloatingWindow() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O || overlayVariant || panePos != null) return
+        val root = vmRoot
+        val ratio = app.aemu.core.FloatingWindowPolicy.aspectRatio(
+            root?.width?.takeIf { it > 0 } ?: guestW,
+            root?.height?.takeIf { it > 0 } ?: guestH
+        )
+        val params = android.app.PictureInPictureParams.Builder().apply {
+            if (ratio != null) setAspectRatio(android.util.Rational(ratio.first, ratio.second))
+        }.build()
+        val entered = runCatching { enterPictureInPictureMode(params) }.getOrElse {
+            vm.log("PiP: could not enter floating window: ${it.message}")
+            false
+        }
+        if (!entered) toast(getString(R.string.vm_pip_unavailable))
+    }
 
     private fun applyTabBar() {
         tabStripView?.visibility = if (tabBarShown()) android.view.View.VISIBLE else android.view.View.GONE
@@ -958,7 +1070,7 @@ open class VmActivity : ComponentActivity() {
         }
     }
 
-    private enum class Dlg { NONE, SMS, CALL, WEA, BATTERY, ADB, SHELL, ACTIVITIES, DEVICE, THERMAL, NETDEBUG, INSTALL_APP }
+    private enum class Dlg { NONE, SMS, CALL, WEA, BATTERY, ADB, SHELL, ACTIVITIES, DEVICE, THERMAL, NETDEBUG, INSTALL_APP, AUTOMATION }
 
     // position of the floating menu button; only lasts until the emulator is started again (see resetMenuOffset)
     private var menuOffset by mutableStateOf(Offset.Zero)
@@ -1557,10 +1669,22 @@ open class VmActivity : ComponentActivity() {
     @Composable
     private fun AdbDialog(onDone: () -> Unit) {
         var on by remember { mutableStateOf(vm.adb.running) }
+        var pending by remember { mutableStateOf(vm.adb.pendingHostKeys()) }
+        var trusted by remember { mutableStateOf(vm.adb.trustedHostKeys()) }
+        LaunchedEffect(vm) {
+            while (true) {
+                pending = vm.adb.pendingHostKeys()
+                trusted = vm.adb.trustedHostKeys()
+                delay(750)
+            }
+        }
         AlertDialog(onDismissRequest = onDone,
             title = { Text(stringResource(R.string.m_adb)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.heightIn(max = 480.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.m_adb_enable), Modifier.weight(1f))
                         Switch(on, { v -> vm.adb.setEnabled(v); on = vm.adb.running })
@@ -1572,9 +1696,149 @@ open class VmActivity : ComponentActivity() {
                                 fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
                     }
                     Text(stringResource(R.string.m_adb_hint), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.m_adb_auth_hint), style = MaterialTheme.typography.bodySmall)
+                    if (pending.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(stringResource(R.string.m_adb_pending), style = MaterialTheme.typography.titleSmall)
+                        pending.forEach { key ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("SHA-256: ${vm.adb.hostKeyFingerprint(key)}", style = MaterialTheme.typography.bodySmall,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    TextButton(onClick = {
+                                        vm.adb.approveHostKey(key)
+                                        pending = vm.adb.pendingHostKeys()
+                                        trusted = vm.adb.trustedHostKeys()
+                                    }) { Text(stringResource(R.string.m_adb_trust)) }
+                                    TextButton(onClick = {
+                                        vm.adb.rejectHostKey(key)
+                                        pending = vm.adb.pendingHostKeys()
+                                    }) { Text(stringResource(R.string.m_adb_reject)) }
+                                }
+                            }
+                        }
+                    }
+                    if (trusted.isNotEmpty()) {
+                        HorizontalDivider()
+                        Text(stringResource(R.string.m_adb_trusted), style = MaterialTheme.typography.titleSmall)
+                        trusted.forEach { key ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(vm.adb.hostKeyFingerprint(key), Modifier.weight(1f),
+                                    style = MaterialTheme.typography.bodySmall, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                                TextButton(onClick = {
+                                    vm.adb.revokeHostKey(key)
+                                    trusted = vm.adb.trustedHostKeys()
+                                }) { Text(stringResource(R.string.m_adb_revoke)) }
+                            }
+                        }
+                    }
                 }
             },
             confirmButton = { Button(onClick = onDone) { Text(stringResource(R.string.close)) } })
+    }
+
+    @Composable
+    private fun AutomationDialog(onDone: () -> Unit) {
+        val imageId = vm.img.id
+        val saved = remember(imageId) { app.aemu.core.VmAutomationPlanStore.load(this@VmActivity, imageId) }
+        var source by remember(imageId) {
+            mutableStateOf((saved ?: app.aemu.core.VmAutomationPlan.sample()).toJson().toString(2))
+        }
+        var status by remember { mutableStateOf(getString(R.string.m_test_plan_ready)) }
+        var reportPath by remember { mutableStateOf("") }
+        var runningPlan by remember { mutableStateOf(false) }
+        var activeRunner by remember { mutableStateOf<app.aemu.core.VmAutomationRunner?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { if (runningPlan) activeRunner?.cancel() else onDone() },
+            title = { Text(stringResource(R.string.m_test_plan)) },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 540.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(stringResource(R.string.m_test_plan_description), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.m_test_plan_json), style = MaterialTheme.typography.labelMedium)
+                    OutlinedTextField(
+                        value = source,
+                        onValueChange = { source = it },
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 340.dp),
+                        readOnly = runningPlan,
+                        textStyle = MaterialTheme.typography.bodySmall,
+                        singleLine = false
+                    )
+                    Text(status, style = MaterialTheme.typography.bodySmall)
+                    if (reportPath.isNotBlank()) {
+                        Text(stringResource(R.string.m_test_plan_report, reportPath),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+                    }
+                    Text(stringResource(R.string.m_test_plan_apk_hint), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (runningPlan) {
+                        TextButton(onClick = { activeRunner?.cancel(); status = getString(R.string.m_test_plan_cancel_requested) }) {
+                            Text(stringResource(R.string.m_test_plan_cancel))
+                        }
+                    } else {
+                        TextButton(onClick = {
+                            runCatching {
+                                val plan = app.aemu.core.VmAutomationPlan.fromJson(org.json.JSONObject(source))
+                                app.aemu.core.VmAutomationPlanStore.save(this@VmActivity, imageId, plan)
+                                status = getString(R.string.m_test_plan_saved)
+                            }.onFailure { status = it.message ?: getString(R.string.m_test_plan_invalid) }
+                        }) { Text(stringResource(R.string.m_test_plan_save)) }
+                        Button(onClick = {
+                            val plan = runCatching { app.aemu.core.VmAutomationPlan.fromJson(org.json.JSONObject(source)) }
+                                .getOrElse {
+                                    status = it.message ?: getString(R.string.m_test_plan_invalid)
+                                    return@Button
+                                }
+                            val outDir = File(filesDir, "vm-tests/$imageId/runs")
+                            val runner = app.aemu.core.VmAutomationRunner(vm, outDir) { event ->
+                                runOnUiThread {
+                                    when (event) {
+                                        is app.aemu.core.VmAutomationEvent.PlanStarted ->
+                                            status = getString(R.string.m_test_plan_starting, event.name, event.totalSteps)
+                                        is app.aemu.core.VmAutomationEvent.StepStarted ->
+                                            status = getString(R.string.m_test_plan_step, event.iteration, event.step.id)
+                                        is app.aemu.core.VmAutomationEvent.StepFinished ->
+                                            status = "${if (event.result.success) "PASS" else "FAIL"} ${event.result.stepId}: ${event.result.output.take(180)}"
+                                        is app.aemu.core.VmAutomationEvent.PlanFinished ->
+                                            status = event.result.summary()
+                                    }
+                                }
+                            }
+                            activeRunner = runner
+                            runningPlan = true
+                            reportPath = ""
+                            status = getString(R.string.m_test_plan_running)
+                            runCatching { app.aemu.core.VmAutomationPlanStore.save(this@VmActivity, imageId, plan) }
+                            thread(name = "vm-automation-plan") {
+                                val result = runCatching { runner.run(plan) }
+                                runOnUiThread {
+                                    runningPlan = false
+                                    activeRunner = null
+                                    result.onSuccess {
+                                        status = it.summary()
+                                        reportPath = it.report?.absolutePath.orEmpty()
+                                    }.onFailure {
+                                        status = it.message ?: getString(R.string.m_test_plan_failed)
+                                    }
+                                }
+                            }
+                        }) { Text(stringResource(R.string.m_test_plan_run)) }
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { if (runningPlan) activeRunner?.cancel() else onDone() }) {
+                    Text(stringResource(if (runningPlan) R.string.m_test_plan_cancel else R.string.close))
+                }
+            }
+        )
     }
 
     @Composable
@@ -1977,6 +2241,14 @@ open class VmActivity : ComponentActivity() {
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.log)) }, leadingIcon = { Icon(Icons.Rounded.Terminal, null) },
                         onClick = { menu = false; showLog = true })
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && panePos == null &&
+                        !overlayVariant && !isInPictureInPictureMode) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.m_floating_window)) },
+                            enabled = canCapture,
+                            onClick = { menu = false; enterFloatingWindow() }
+                        )
+                    }
                     if (tabBarHidden && panePos != 'B') DropdownMenuItem(text = { Text(stringResource(R.string.m_multitask)) }, leadingIcon = { Icon(Icons.Rounded.Apps, null) },
                         onClick = { menu = false; foldTabBar(false) })
                     // the Android button bar no longer folds away on every tap: fold it (and bring it back) from here
@@ -2045,6 +2317,8 @@ open class VmActivity : ComponentActivity() {
                         enabled = adbReady, onClick = { menu = false; dialog = Dlg.SHELL })
                     DropdownMenuItem(text = { Text(stringResource(R.string.m_activities)) }, leadingIcon = { Icon(Icons.Rounded.Apps, null) },
                         enabled = adbReady, onClick = { menu = false; dialog = Dlg.ACTIVITIES })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.m_test_plan)) }, leadingIcon = { Icon(Icons.Rounded.History, null) },
+                        enabled = running, onClick = { menu = false; dialog = Dlg.AUTOMATION })
                     if (guest.autoPages) {
                         // Broadcom V3D firmware only: how its frames are shown (see GuestScreen.fbMode); for finding out what flickers
                         var fbModeShown by remember { mutableStateOf(guest.fbMode) }
@@ -2092,6 +2366,7 @@ open class VmActivity : ComponentActivity() {
                 Dlg.ADB -> AdbDialog { dialog = Dlg.NONE }
                 Dlg.SHELL -> ShellDialog { dialog = Dlg.NONE }
                 Dlg.ACTIVITIES -> ActivityLauncherDialog(vm) { dialog = Dlg.NONE }
+                Dlg.AUTOMATION -> AutomationDialog { dialog = Dlg.NONE }
                 Dlg.DEVICE -> DeviceDialog { dialog = Dlg.NONE }
                 Dlg.THERMAL -> ThermalDialog(vm.img) { dialog = Dlg.NONE }
                 Dlg.NETDEBUG -> NetDebugDialog(vm.netDebug, vm.img.id) { dialog = Dlg.NONE }

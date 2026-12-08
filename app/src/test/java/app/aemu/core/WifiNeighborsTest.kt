@@ -1,4 +1,4 @@
-/* AEmulator Super Plus, 2026-10-11: Wi-Fi signal level and neighbouring networks. GPL-3.0; see LICENSE and NOTICE.md. */
+/* Regression tests for the current Wi-Fi identity and scan-result emulation. */
 package app.aemu.core
 
 import org.junit.Assert.assertEquals
@@ -9,29 +9,47 @@ import java.io.ByteArrayInputStream
 import java.util.Properties
 
 class WifiNeighborsTest {
-    private fun props(s: VmSettings) = Properties().apply { load(ByteArrayInputStream(WifiEmu.encode(WifiEmu.properties(s)))) }
+    private fun props(s: VmSettings): Properties =
+        Properties().apply { load(ByteArrayInputStream(WifiEmu.encode(WifiEmu.properties(s)))) }
 
     @Test fun signalBarsMapToRssi() {
-        assertEquals("-48", props(VmSettings()).getProperty("rssi"))     // the old fixed value stays the default
-        assertEquals("-84", props(VmSettings(wifiSignal = 1)).getProperty("rssi"))
-        // Android's calculateSignalLevel(rssi, 5): (rssi + 100) * 4 / 45
-        for (bars in 1..4) assertEquals(bars, (WifiEmu.rssiFor(bars) + 100) * 4 / 45)
+        assertEquals("-48", props(VmSettings()).getProperty("rssi"))
+        for (bars in 1..WifiEmu.MAX_BARS) {
+            assertEquals(WifiEmu.rssiFor(bars).toString(), props(VmSettings(wifiSignal = bars)).getProperty("rssi"))
+        }
+        assertEquals(WifiEmu.rssiFor(1), WifiEmu.rssiFor(0))
+        assertEquals(WifiEmu.rssiFor(4), WifiEmu.rssiFor(99))
     }
 
-    @Test fun neighboursAreStableLockedAndParseable() {
-        val a = WifiEmu.neighbors("Home")
-        assertEquals(a, WifiEmu.neighbors("Home"))
-        assertTrue(a.size in 4..5)
-        for (line in a) {
-            val f = line.split('|')
-            assertEquals(5, f.size)
-            assertTrue(f[2].contains("WPA2"))                                // never joinable
-            assertTrue(f[3].toInt() < WifiEmu.rssiFor(4))                     // weaker than ours
-            assertTrue(f[4].toInt() in 2400..5900)
-        }
-        // survives the properties file (newline separated) intact
-        assertEquals(a.joinToString("\n"), props(VmSettings(wifiSsid = "Home")).getProperty("neighbors"))
-        assertFalse(props(VmSettings(wifiNeighbors = false)).containsKey("neighbors"))
-        assertTrue(WifiEmu.neighbors("TP-Link_3F2A").none { it.startsWith("TP-Link_3F2A|") })
+    @Test fun extraNetworksAreStableAndEncodedForGuestScanner() {
+        val extras = listOf(
+            WifiNetworkDef(ssid = "Home-5G", password = "password123", signal = 3),
+            WifiNetworkDef(ssid = "Cafe", security = WifiSecurity.NONE, signal = 2)
+        )
+        val settings = VmSettings(wifiSsid = "AEmulator", wifiExtra = extras)
+        val first = props(settings).getProperty("extras")
+        val second = props(settings).getProperty("extras")
+        assertEquals(first, second)
+        val rows = first.split("\n")
+        assertEquals(2, rows.size)
+        assertTrue(rows[0].startsWith("486f6d652d3547|"))
+        assertTrue(rows[1].startsWith("43616665||"))
+        assertTrue(rows.all { it.split('|').size == 8 })
+        assertEquals(2, WifiEmu.usableExtras(settings).size)
+        assertTrue(WifiEmu.extrasValid(settings))
+    }
+
+    @Test fun invalidAndDuplicateExtrasAreNotAdvertised() {
+        val settings = VmSettings(
+            wifiSsid = "Home",
+            wifiExtra = listOf(
+                WifiNetworkDef(ssid = "Home", password = "password123"),
+                WifiNetworkDef(ssid = "Broken", password = "short"),
+                WifiNetworkDef(ssid = "Office", password = "password123")
+            )
+        )
+        assertEquals(listOf("Office"), WifiEmu.usableExtras(settings).map { it.ssid })
+        assertFalse(WifiEmu.extrasValid(settings))
+        assertFalse(props(VmSettings()).containsKey("extras"))
     }
 }
