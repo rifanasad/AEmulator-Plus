@@ -386,3 +386,13 @@ is the same as before. Nothing was run on a device or in qemu.
 - `ui/MainActivity.kt`: magnifier toggle in the top bar, the field in the grid, classic list and 3D layouts, and a drag
   guard while a query is active so the saved arrangement can never be written from a filtered list.
 - Docs: `docs/library-search.md`. No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-13: no host supervision of a frozen guest
+
+- `core/GuestIdlePolicy.kt` (new): the policy for what the host still does while its guest is between SIGSTOP and
+  SIGCONT — alias-repair interval (200 ms running, 2 s frozen), whether the watchdog's guest checks run, and whether a
+  binder call into the guest can be answered. Covered by `GuestIdlePolicyTest`.
+- `core/GuestVm.kt`: the host-path alias thread skips `TreeFixer.ensureHostPathAlias()` and sleeps longer while
+  frozen; the watchdog skips DNS, binder-guard, audio and dead-process checks but keeps reading the power-request
+  file; the battery bridge's `ready()` gate is false while frozen, so no binder call is made into a stopped guest.
+- Docs: `docs/pause-when-hidden.md`. No native binary was rebuilt and nothing was run on a device for this entry.

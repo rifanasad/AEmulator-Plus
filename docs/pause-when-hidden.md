@@ -38,6 +38,19 @@ Timers that came due while frozen fire late on resume instead of being lost; wat
 the same rule the guest already lives by. Everything of one machine is stopped together, so binder, the property
 service and the guest's own channels never observe half a machine.
 
+## What the host stops doing too
+
+Freezing the guest is only half of the saving: the VM's own Java threads used to keep supervising a machine that
+could not change. While a machine is frozen (`GuestIdlePolicy`):
+
+- **Host-path alias repair** (7.0+, `TreeFixer.ensureHostPathAlias`) does not run — a stopped guest cannot delete the
+  alias — and its loop drops from 200 ms to 2 s, so it only stays alive.
+- **The watchdog's guest checks** (`dns.ensure`, binder guard, audio-track exhaustion, dead-process reaping) are
+  skipped. The power-request file is still read every 3 s, so a shutdown requested just before the freeze is not
+  lost; a process Android kills meanwhile is restarted on the first pass after the thaw.
+- **Battery binder calls** (`dumpsys battery` and friends) are not attempted, because a stopped guest cannot answer
+  them. The sysfs battery nodes are still written, and the first apply after the thaw pushes the current level.
+
 ## Trade-offs
 
 - A machine paused in the background does not run background work (downloads, installs started from the guest, a

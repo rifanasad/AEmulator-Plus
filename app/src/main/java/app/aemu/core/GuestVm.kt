@@ -245,7 +245,9 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     val input = InputService(paths, ::log)
     private val vibration = VibrationBridge(ctx, paths, { settings.vibration }, ::log)
     private val battery = HostBatteryBridge(ctx, paths.root, img.api, settings.hostBattery,
-        { everBooted && state == State.RUNNING && !stopping && !recoveryMode && !lowPowerBoot },
+        // Added 2026-12-13: a frozen guest cannot answer a binder call, so the battery bridge only writes sysfs until
+        // the thaw; the next apply then pushes the current level (its lastApplied key is still the pre-freeze one).
+        { everBooted && state == State.RUNNING && !stopping && !recoveryMode && !lowPowerBoot && GuestIdlePolicy.guestBinderReady(freezer.active) },
         { zygoteRestarts }, { command ->
             val result = guestRunner.run(listOf("/system/bin/sh", "-c", command), 4_000)
             check(result.first == 0) { "Guest battery update failed: ${result.first}" }
@@ -3983,8 +3985,10 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         if (img.api >= 24) Thread({
             val fixer = TreeFixer(ctx, paths, img, ::log)
             while (!stopping) {
-                runCatching { fixer.ensureHostPathAlias() }
-                try { Thread.sleep(200) } catch (_: InterruptedException) { break }
+                // Added 2026-12-13: a frozen guest cannot delete the alias, so there is nothing to repair until it runs
+                // again; the loop only keeps itself alive (GuestIdlePolicy).
+                if (GuestIdlePolicy.guestChecksRun(freezer.active)) runCatching { fixer.ensureHostPathAlias() }
+                try { Thread.sleep(GuestIdlePolicy.hostPathAliasDelayMs(freezer.active)) } catch (_: InterruptedException) { break }
             }
         }, "host-path-alias").apply { isDaemon = true; start() }
         Thread({
@@ -3992,6 +3996,10 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             while (!stopping) {
                 Thread.sleep(3000)
                 if (power.length() > 0) { val v = runCatching { power.readText().trim() }.getOrDefault("reboot"); power.writeText(""); powerRequest(v) }
+                // Added 2026-12-13: while the guest is stopped none of its DNS, binder, audio or process state can
+                // change, so the checks below would only burn host CPU behind a hidden window (GuestIdlePolicy).
+                // A process Android kills meanwhile is noticed on the first pass after the thaw.
+                if (!GuestIdlePolicy.guestChecksRun(freezer.active)) continue
                 if (img.api >= 14) runCatching { dns.ensure() }
                 runCatching { checkBinderGuard() }
                 runCatching { checkAudioTrackExhaustion() }
