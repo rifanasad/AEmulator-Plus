@@ -25,6 +25,9 @@ matches everything.
 ## What happens to the list
 
 - The classic list, the grid and the 3D carousel all use the same filter.
+- Filtering is a single pass over the rows: each machine is matched exactly once per keystroke
+  (`filterRows` keeps a `BooleanArray` of matches plus the set of folders that still have a child),
+  and a blank query returns the incoming list without touching it.
 - A folder with no matching machine disappears; an open folder shows only its
   matching machines.
 - Dragging is disabled while a query is active. The saved arrangement

@@ -32,7 +32,10 @@ class LibrarySearchTest {
 
     @Test fun emptyQueryMatchesEverything() {
         assertTrue(LibrarySearch.matches(machine("KitKat"), emptyList()))
-        assertEquals(emptyList<String>(), LibrarySearch.filterRows(emptyList(), emptyList()))
+        val rows = listOf<LibRow>(RomRow(machine("KitKat"), folderId = null))
+        // no query: the arrangement is handed back untouched, so nothing is recomputed or reordered
+        assertEquals(rows, LibrarySearch.filterRows(rows, emptyList()))
+        assertTrue(LibrarySearch.filterRows(emptyList(), LibrarySearch.words("kitkat")).isEmpty())
     }
 
     @Test fun everyLabelIsSearchable() {
@@ -54,11 +57,14 @@ class LibrarySearchTest {
         val froyo = machine("Froyo", release = "2.2", api = 8)
         val rows = listOf(
             FolderRow("folder:old", LibFolder("Old", open = true, roms = listOf(froyo.id))),
+            RomRow(froyo, folderId = "folder:old"),
             RomRow(kitkat, folderId = null),
         )
         val words = LibrarySearch.words("kitkat")
+        // only KitKat matches, so the folder that held Froyo disappears with it
         assertEquals(listOf<LibRow>(RomRow(kitkat, folderId = null)), LibrarySearch.filterRows(rows, words))
-        assertEquals(listOf<LibRow>(rows[0]), LibrarySearch.filterRows(rows, LibrarySearch.words("froyo")))
+        // Froyo matches inside its folder: the folder header stays, KitKat goes
+        assertEquals(listOf<LibRow>(rows[0], rows[1]), LibrarySearch.filterRows(rows, LibrarySearch.words("froyo")))
         assertEquals(emptyList<LibRow>(), LibrarySearch.filterRows(rows, LibrarySearch.words("gingerbread")))
     }
 

@@ -41,16 +41,23 @@ internal object LibrarySearch {
         return words.all { text.contains(it) }
     }
 
-    /** [rows] without the machines that do not match and without the folders that hold none of them. */
+    /**
+     * [rows] without the machines that do not match and without the folders that hold none of them. One pass: every
+     * machine is matched exactly once (a query is re-evaluated on each keystroke, so the per-row string work is the
+     * whole cost), and a folder survives when at least one of its children matched.
+     */
     fun filterRows(rows: List<LibRow>, words: List<String>): List<LibRow> {
         if (words.isEmpty()) return rows
-        val folders = rows.filterIsInstance<RomRow>().filter { matches(it.img, words) }.mapNotNull { it.folderId }.toSet()
-        return rows.filter { row ->
-            when (row) {
-                is RomRow -> matches(row.img, words)
-                is FolderRow -> row.id in folders
+        val keep = BooleanArray(rows.size)
+        val folders = HashSet<String>()
+        for (i in rows.indices) {
+            val row = rows[i]
+            if (row is RomRow && matches(row.img, words)) {
+                keep[i] = true
+                row.folderId?.let(folders::add)
             }
         }
+        return rows.filterIndexed { i, row -> keep[i] || (row is FolderRow && row.id in folders) }
     }
 
     /** What the 3D carousel shows: the same rule, applied to the images instead of the rows. */
