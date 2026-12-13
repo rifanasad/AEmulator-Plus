@@ -7,6 +7,11 @@ on:
       - "feat/**"
       - "fix/**"
       - "work/**"
+    # Added 2026-12-13: a commit that only touches documentation has nothing to compile or test, so it must not spend
+    # CI minutes on the native build (the most expensive job) or on the JVM tests.
+    paths-ignore:
+      - "**.md"
+      - "docs/**"
   pull_request:
     branches:
       - main
