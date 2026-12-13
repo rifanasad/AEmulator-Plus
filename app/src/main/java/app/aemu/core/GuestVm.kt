@@ -130,6 +130,20 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         private set
     @Volatile var bootDoneAt = 0L
     private val noteBoot = OneTimeVmNote()
+
+    /** Added 2026-12-13: per-stage boot timing (BootTimeline). Every guest process start and the boot flag are stages. */
+    private val bootTimeline = BootTimeline { SystemClock.elapsedRealtime() }
+    private var bootTimelineAt = 0L
+
+    /** Records a stage of the current boot; a new `bootAt` (a reboot) starts a fresh timeline. */
+    @Synchronized private fun noteBootStage(name: String) {
+        if (bootDoneAt != 0L || bootAt == 0L) return
+        if (bootTimelineAt != bootAt) {
+            bootTimelineAt = bootAt
+            bootTimeline.clear()
+        }
+        bootTimeline.mark(name)
+    }
     @Volatile var pendingNote = img.oneTimeNote
         private set
     /** Guest reported boot completion; this does not prove that its launcher rendered. */
@@ -2682,6 +2696,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         val p = pb.start()
         if (traceZygote) { runCatching { Thread.sleep(1500) }; runCatching { traceMarker.delete() }; log("native syscall trace of $name on${if (traceAll) " (every syscall)" else ""}: dev/.aemu-trace.log") }
         synchronized(procs) { procs[name] = p }
+        noteBootStage(name) // Added 2026-12-13: the first start of each process is a boot stage (BootTimeline)
         pidOf(p)?.let { pgids.add(it) }
         log("· $name started")
         if (name == "zygote") { watchSocketDeletes(); if (img.api >= 37) zygoteCompat.start(::log); if (img.api >= 29) tombstonedTrace.start(::log) }
@@ -3083,9 +3098,13 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     @Synchronized private fun completeBoot(why: String) {
         if (bootDoneAt != 0L) return
         if (!recoveryMode && !lowPowerBoot) noteBoot.reported(SystemClock.elapsedRealtime())
+        noteBootStage("boot_completed")
         bootDoneAt = System.currentTimeMillis()
         everBooted = true
         log("★ $why in ${(bootDoneAt - bootAt) / 1000} s (UI not verified)")
+        // Added 2026-12-13: which stages that time was spent on, so a slow boot can be aimed at instead of guessed at
+        val stages = bootTimeline.summary(bootAt)
+        if (stages.isNotEmpty()) log("boot stages (slowest first): $stages")
         setState(State.RUNNING)
         Thread { magiskBootComplete() }.start()
         Thread { afterBoot() }.start()

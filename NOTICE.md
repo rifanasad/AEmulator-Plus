@@ -405,3 +405,12 @@ is the same as before. Nothing was run on a device or in qemu.
   historical `Etc/GMT±h` form; unusable host ids fall back to the offset. Covered by `GuestTimeZoneTest`.
 - `core/GuestVm.kt`: `gmtZone()` now delegates to it for both `persist.sys.timezone` writes.
 - Docs: `docs/host-timezone.md`. No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-13: boot stages are measured, not guessed
+
+- `core/BootTimeline.kt` (new): records the first start of every guest process plus `boot_completed` on a monotonic,
+  injected clock; `gaps(startMs)` measures each stage from the previous one (the first from `bootAt`, i.e. image
+  preparation) and `summary` prints the five slowest. Covered by `BootTimelineTest`.
+- `core/GuestVm.kt`: `noteBootStage` at the process spawn point and in `completeBoot`, reset when `bootAt` changes;
+  the boot log now has a "boot stages (slowest first)" line next to the total. Docs: `docs/boot-timeline.md`.
+- No native binary was rebuilt and nothing was run on a device for this entry.
