@@ -5012,9 +5012,13 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         }
     }
 
+    /**
+     * Added 2026-12-13: the host's real zone id reaches the guest ([GuestTimeZone]) instead of a whole-hour fixed
+     * offset, so fractional zones (+5:30, +5:45, −3:30) keep their minutes and DST zones follow the host's rules.
+     */
     private fun gmtZone(): String {
-        val h = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 3_600_000
-        return if (h == 0) "Etc/GMT" else "Etc/GMT" + (if (h > 0) "-$h" else "+${-h}")
+        val zone = java.util.TimeZone.getDefault()
+        return GuestTimeZone.zoneFor(zone.id, zone.getOffset(System.currentTimeMillis()))
     }
 
     private fun isLinkTo(f: File, target: String) = runCatching { android.system.Os.readlink(f.absolutePath) == target }.getOrDefault(false)

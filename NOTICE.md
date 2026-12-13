@@ -396,3 +396,12 @@ is the same as before. Nothing was run on a device or in qemu.
   frozen; the watchdog skips DNS, binder-guard, audio and dead-process checks but keeps reading the power-request
   file; the battery bridge's `ready()` gate is false while frozen, so no binder call is made into a stopped guest.
 - Docs: `docs/pause-when-hidden.md`. No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-13: the host's real time zone reaches the guest
+
+- `core/GuestTimeZone.kt` (new): `zoneFor` passes an Olson region id through (DST included) instead of freezing the
+  guest at the boot-time offset, and `fixedOffset` keeps minutes for fractional zones — previously
+  `getOffset()/3_600_000` made Asia/Kolkata 30 minutes and Asia/Kathmandu 45 minutes slow. Whole-hour offsets keep the
+  historical `Etc/GMT±h` form; unusable host ids fall back to the offset. Covered by `GuestTimeZoneTest`.
+- `core/GuestVm.kt`: `gmtZone()` now delegates to it for both `persist.sys.timezone` writes.
+- Docs: `docs/host-timezone.md`. No native binary was rebuilt and nothing was run on a device for this entry.
