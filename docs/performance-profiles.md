@@ -50,3 +50,18 @@ short toast naming it (`vs_perf_applied`). A custom mix starts at Eco, the cool 
 `LibraryModel.updateSettings` path as the settings sheet, so the folder-share marker and the emulated Wi-Fi state are
 updated exactly as they are when the sheet is saved. Settings that apply at the next full boot keep that rule; the
 library badge reflects the stored settings, not the running machine.
+
+## Battery- and heat-aware recommendation
+
+The hardware rule (RAM + cores) is only the starting point. `PowerAdvice.recommend(base, batteryPercent, charging,
+thermalStatus)` overrides it to **Eco** when:
+
+- the phone is **hot** (`PowerManager.currentThermalStatus` ≥ `THERMAL_STATUS_SEVERE`, API 29+), because a throttling
+  phone gets slower, not faster, from a heavier profile; or
+- the battery is **≤ 25 % and the phone is not charging** (the level comes from
+  `BatteryManager.BATTERY_PROPERTY_CAPACITY`, the charging state from `BatteryManager.isCharging`).
+
+Heat wins over low battery. A charging phone, an unknown level (−1) and an unknown thermal state leave the hardware
+recommendation alone. When the override fired, the sheet says why under the recommendation
+(`vs_perf_reason_hot` / `vs_perf_reason_battery`). The values are read once when the settings sheet opens: this is
+advice for the next boot, not a live governor — a profile's refresh-rate and compilation fields apply at boot anyway.

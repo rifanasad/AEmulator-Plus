@@ -73,6 +73,7 @@ import app.aemu.core.GyroLock
 import app.aemu.core.MemoryMode
 import app.aemu.core.NetworkType
 import app.aemu.core.PerfProfile
+import app.aemu.core.PowerAdvice
 import app.aemu.core.RamChoice
 import app.aemu.core.RamType
 import app.aemu.core.VulkanBridge
@@ -261,7 +262,20 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             val profile = PerfProfile.detect(s)
             val phoneMb = remember { RamChoice.hostMb() }
             val cores = remember { Runtime.getRuntime().availableProcessors() }
-            val recommended = remember(phoneMb, cores) { PerfProfile.recommend(phoneMb, cores) }
+            // Added 2026-12-14: the phone's battery and temperature refine the advice (PowerAdvice). Read once when the
+            // sheet opens; a charging phone and an unknown thermal state leave the hardware rule untouched.
+            val power = remember {
+                val bm = ctx.getSystemService(android.content.Context.BATTERY_SERVICE) as? android.os.BatteryManager
+                val pm = ctx.getSystemService(android.content.Context.POWER_SERVICE) as? android.os.PowerManager
+                Triple(
+                    bm?.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY) ?: -1,
+                    bm?.isCharging ?: true,
+                    if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { pm?.currentThermalStatus }.getOrNull() ?: -1 else -1,
+                )
+            }
+            val advice = remember(phoneMb, cores, power) {
+                PowerAdvice.recommend(PerfProfile.recommend(phoneMb, cores), power.first, power.second, power.third)
+            }
             Text(stringResource(R.string.vs_perf_profile), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(4.dp))
             Text(stringResource(R.string.vs_perf_profile_sub), style = MaterialTheme.typography.bodySmall,
@@ -290,9 +304,13 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )
-            Text(stringResource(R.string.vs_perf_recommended, stringResource(perfLabelRes(recommended))),
+            Text(stringResource(R.string.vs_perf_recommended, stringResource(perfLabelRes(advice.mode))),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.padding(top = 4.dp))
+            if (advice.reason != PowerAdvice.Reason.NONE) Text(
+                stringResource(if (advice.reason == PowerAdvice.Reason.HOT) R.string.vs_perf_reason_hot else R.string.vs_perf_reason_battery),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp))
             Spacer(Modifier.height(8.dp))
             Toggle(stringResource(R.string.vs_gpu), stringResource(R.string.vs_gpu_sub), s.gpu) { s = s.copy(gpu = it) }
             if (s.gpu && img.api >= VulkanBridge.MIN_API) Toggle(stringResource(R.string.vs_vulkan), stringResource(R.string.vs_vulkan_sub), s.vulkan) { s = s.copy(vulkan = it) }

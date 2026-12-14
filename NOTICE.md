@@ -438,3 +438,12 @@ is the same as before. Nothing was run on a device or in qemu.
 - `core/AudioOut.kt`: `lastAudibleAt`, updated on non-silent frames. `core/GuestVm.kt`: `scheduleBackgroundPause` now
   defers the freeze while the guest is audible and re-checks until the sound stops, logging the deferral once.
 - Docs: `docs/pause-when-hidden.md`. No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-14: performance advice that knows the battery and the temperature
+
+- `core/PowerAdvice.kt` (new): Eco instead of the hardware recommendation when the phone is hot (thermal status ≥
+  severe) or at ≤25 % battery off charger; heat wins, unknown values and charging change nothing. Covered by
+  `PowerAdviceTest`.
+- `ui/SettingsSheet.kt`: reads `BatteryManager` (level, charging) and `PowerManager.currentThermalStatus` (API 29+),
+  shows the advice and the reason (`vs_perf_reason_hot` / `vs_perf_reason_battery`, English and Indonesian).
+- Docs: `docs/performance-profiles.md`. No native binary was rebuilt and nothing was run on a device for this entry.
