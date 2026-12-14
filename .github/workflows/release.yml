@@ -84,6 +84,11 @@ jobs:
             echo
             echo "See [docs/build-source.md](docs/build-source.md) for the toolchain and [docs/ci.md](docs/ci.md) for the pipeline."
           } > release-notes.md
+          # Added 2026-12-14: the release page carries the actual changes, not just the build metadata
+          if [ -f RELEASE_NOTES.md ]; then
+            echo >> release-notes.md
+            cat RELEASE_NOTES.md >> release-notes.md
+          fi
           gh release create "$GITHUB_REF_NAME" \
             app/build/outputs/apk/release/*.apk \
             app/build/outputs/apk/debug/*.apk \
