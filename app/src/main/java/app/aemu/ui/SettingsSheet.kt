@@ -371,6 +371,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
                 Toggle(stringResource(R.string.vs_vpn), stringResource(R.string.vs_vpn_sub), s.vpn) { s = s.copy(vpn = it) }
             Toggle(stringResource(R.string.vs_vibration), stringResource(R.string.vs_vibration_sub), s.vibration) { s = s.copy(vibration = it) }
             Toggle(stringResource(R.string.vs_host_battery), stringResource(R.string.vs_host_battery_sub), s.hostBattery) { s = s.copy(hostBattery = it) }
+            // Added 2026-12-14: the phone's language for the guest (GuestLocale), at the next full boot
+            Toggle(stringResource(R.string.vs_host_locale), stringResource(R.string.vs_host_locale_sub), s.hostLocale) { s = s.copy(hostLocale = it) }
             if (img.api in 9..25 && !img.sensorsOff(s)) Toggle(stringResource(R.string.vs_motion), stringResource(R.string.vs_motion_sub), s.motionSensors) { s = s.copy(motionSensors = it) }
             if (img.api in 9..25 && !img.sensorsOff(s) && s.motionSensors) GyroLockPicker(s.gyroLock) { s = s.copy(gyroLock = it) }
             if (img.api in 14..25) {

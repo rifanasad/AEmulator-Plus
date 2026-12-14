@@ -369,6 +369,8 @@
     <string name="vm_rom_note">Catatan ROM</string>
     <string name="vs_host_battery">Gunakan baterai host</string>
     <string name="vs_host_battery_sub">Menyamakan level baterai dan status pengisian daya perangkat Anda.</string>
+    <string name="vs_host_locale">Gunakan bahasa host</string>
+    <string name="vs_host_locale_sub">Memboot VM dengan bahasa dan wilayah perangkat Anda. Nonaktif untuk memakai bawaan firmware. Berlaku pada boot penuh berikutnya.</string>
     <string name="lib3d_container">Kontainer</string>
     <string name="lib3d_show_back">Tampilkan bagian belakang</string>
     <string name="lib3d_show_front">Tampilkan layar</string>

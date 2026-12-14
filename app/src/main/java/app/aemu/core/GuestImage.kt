@@ -82,6 +82,12 @@ data class VmSettings(
     val showLed: Boolean = true,
     val vibration: Boolean = true,
     val hostBattery: Boolean = true,
+    /**
+     * Added for AEmulator Plus (2026-12-14). Boot the guest in the phone's language: [GuestLocale] maps the host locale
+     * to `persist.sys.locale` (5.0+) or `persist.sys.language`/`persist.sys.country` (2.x-4.4). Off = the firmware's
+     * own default locale, as before. Applies at the next full VM boot.
+     */
+    val hostLocale: Boolean = true,
     val folderShare: Boolean = false,
     /** Explicit host-camera opt-in; applies at the next full VM boot. */
     val camera: Boolean = false,
@@ -262,6 +268,7 @@ data class VmSettings(
         .put("keepScreenOn", keepScreenOn).put("showLed", showLed).put("native32", native32).put("translate32", translate32).put("mtMode", mtMode).put("legacyEngine", legacyEngine)
         .put("vibration", vibration)
         .put("hostBattery", hostBattery)
+        .put("hostLocale", hostLocale)
         .put("folderShare", folderShare)
         .put("camera", camera)
         .put("microphone", microphone)
@@ -454,6 +461,7 @@ data class VmSettings(
                 showLed = o.optBoolean("showLed", d.showLed),
                 vibration = o.optBoolean("vibration", d.vibration),
                 hostBattery = o.optBoolean("hostBattery", d.hostBattery),
+                hostLocale = o.optBoolean("hostLocale", d.hostLocale),
                 folderShare = o.optBoolean("folderShare", d.folderShare),
                 camera = o.optBoolean("camera", d.camera),
                 microphone = o.optBoolean("microphone", d.microphone),

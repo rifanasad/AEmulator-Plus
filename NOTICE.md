@@ -414,3 +414,12 @@ is the same as before. Nothing was run on a device or in qemu.
 - `core/GuestVm.kt`: `noteBootStage` at the process spawn point and in `completeBoot`, reset when `bootAt` changes;
   the boot log now has a "boot stages (slowest first)" line next to the total. Docs: `docs/boot-timeline.md`.
 - No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-14: the guest boots in the phone's language
+
+- `core/GuestLocale.kt` (new): maps the host locale to `persist.sys.locale` (5.0+, script subtags on 7.0+) or
+  `persist.sys.language`/`persist.sys.country` (2.x-4.4), with letter/length validation so a malformed locale leaves
+  the firmware default alone. Covered by `GuestLocaleTest`.
+- `core/GuestImage.kt`: `VmSettings.hostLocale` (default on, JSON round-trip). `core/GuestVm.kt`: applied at both
+  `persist.sys.timezone` sites. `ui/SettingsSheet.kt`: toggle "Use host language" / "Gunakan bahasa host".
+- Docs: `docs/host-locale.md`. No native binary was rebuilt and nothing was run on a device for this entry.
