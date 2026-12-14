@@ -474,3 +474,11 @@ is the same as before. Nothing was run on a device or in qemu.
 - `ui/SettingsSheet.kt`: "Last boot, slowest stages" under the performance recommendation (`vs_boot_stages`, English
   and Indonesian). Covered by `BootStagesJsonTest`. Docs: `docs/boot-timeline.md`.
 - No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-14: housekeeping runs at background priority
+
+- `core/VmThreads.kt` (new): `housekeeping(name) { … }`, a daemon thread that sets
+  `Process.THREAD_PRIORITY_BACKGROUND` before doing any work. `core/GuestVm.kt`: the `vm-watchdog` and
+  `host-path-alias` threads use it, so periodic host work cannot be scheduled ahead of the UI or the guest translator.
+  Audio/input threads are intentionally unchanged. Docs: `docs/host-efficiency.md`.
+- No native binary was rebuilt and nothing was run on a device for this entry.

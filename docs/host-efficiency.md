@@ -21,6 +21,13 @@ With nothing running, the list can only change through an action on that same sc
 away and the poller restarts on resume, so the first refresh after coming back is immediate either way). The saving is
 the disk reads and the wake-ups on a screen people leave open.
 
+## Housekeeping priority (`VmThreads`)
+
+The watchdog and the host-path alias repair now run at `Process.THREAD_PRIORITY_BACKGROUND`
+(`VmThreads.housekeeping`). Their wake-ups are seconds apart, so a scheduling delay costs nothing — but on a phone
+with few big cores they no longer get scheduled ahead of the UI thread or of the guest's translator. Latency-sensitive
+threads (audio, input) are deliberately left at normal priority.
+
 ## Code
 
 - `core/GuestIdlePolicy.kt`, `core/GuestVm.kt`, `core/GuestIdlePolicyTest.kt`

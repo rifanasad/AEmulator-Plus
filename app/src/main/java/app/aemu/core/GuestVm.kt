@@ -4040,7 +4040,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         runCatching { power.writeText(""); power.setWritable(true, false) }
         // 7.0+: the guest deletes the host-path alias of the root that the linker stats at start-up (see TreeFixer);
         // a program started without it aborts, so it is checked far more often than the supervision loop below
-        if (img.api >= 24) Thread({
+        // Added 2026-12-14: background priority (VmThreads) — housekeeping must not outrank the UI or the guest
+        if (img.api >= 24) VmThreads.housekeeping("host-path-alias") {
             val fixer = TreeFixer(ctx, paths, img, ::log)
             while (!stopping) {
                 // Added 2026-12-13: a frozen guest cannot delete the alias, so there is nothing to repair until it runs
@@ -4048,8 +4049,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                 if (GuestIdlePolicy.guestChecksRun(freezer.active)) runCatching { fixer.ensureHostPathAlias() }
                 try { Thread.sleep(GuestIdlePolicy.hostPathAliasDelayMs(freezer.active)) } catch (_: InterruptedException) { break }
             }
-        }, "host-path-alias").apply { isDaemon = true; start() }
-        Thread({
+        }.start()
+        VmThreads.housekeeping("vm-watchdog") {
             var restarts = HashMap<String, Int>()
             while (!stopping) {
                 Thread.sleep(3000)
@@ -4285,7 +4286,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                     }
                 }
             }
-        }, "vm-watchdog").apply { isDaemon = true; start() }
+        }.start()
     }
 
     /**
