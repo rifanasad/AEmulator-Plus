@@ -72,6 +72,18 @@ class PerfProfileTest {
         assertNull(PerfProfile.Mode.parse(null))
     }
 
+    @Test fun ecoAlsoBootsWithoutTheAnimation() {
+        assertTrue(PerfProfile.tune(PerfProfile.Mode.ECO).skipBootAnimation)
+        assertFalse(PerfProfile.tune(PerfProfile.Mode.BALANCED).skipBootAnimation)
+        assertFalse(PerfProfile.tune(PerfProfile.Mode.TURBO).skipBootAnimation)
+        assertTrue(PerfProfile.apply(VmSettings(), PerfProfile.Mode.ECO).skipBootAnimation)
+        // balanced leaves the machine's own choice alone only through Custom; applying Balanced turns it off again
+        assertFalse(PerfProfile.apply(VmSettings(skipBootAnimation = true), PerfProfile.Mode.BALANCED).skipBootAnimation)
+        // and the switch survives the image JSON, defaulting to off for old images
+        assertTrue(VmSettings.fromJson(VmSettings(skipBootAnimation = true).toJson()).skipBootAnimation)
+        assertFalse(VmSettings.fromJson(VmSettings().toJson()).skipBootAnimation)
+    }
+
     @Test fun nextCyclesThroughTheProfilesAndStartsAtEcoForACustomMix() {
         assertEquals(PerfProfile.Mode.BALANCED, PerfProfile.next(PerfProfile.apply(VmSettings(), PerfProfile.Mode.ECO)))
         assertEquals(PerfProfile.Mode.TURBO, PerfProfile.next(PerfProfile.apply(VmSettings(), PerfProfile.Mode.BALANCED)))

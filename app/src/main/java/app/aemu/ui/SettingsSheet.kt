@@ -391,6 +391,8 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
             Toggle(stringResource(R.string.vs_host_battery), stringResource(R.string.vs_host_battery_sub), s.hostBattery) { s = s.copy(hostBattery = it) }
             // Added 2026-12-14: the phone's language for the guest (GuestLocale), at the next full boot
             Toggle(stringResource(R.string.vs_host_locale), stringResource(R.string.vs_host_locale_sub), s.hostLocale) { s = s.copy(hostLocale = it) }
+            // Added 2026-12-14: cheaper boot, also part of the Eco profile (PerfProfile.tune)
+            Toggle(stringResource(R.string.vs_skip_bootanim), stringResource(R.string.vs_skip_bootanim_sub), s.skipBootAnimation) { s = s.copy(skipBootAnimation = it) }
             if (img.api in 9..25 && !img.sensorsOff(s)) Toggle(stringResource(R.string.vs_motion), stringResource(R.string.vs_motion_sub), s.motionSensors) { s = s.copy(motionSensors = it) }
             if (img.api in 9..25 && !img.sensorsOff(s) && s.motionSensors) GyroLockPicker(s.gyroLock) { s = s.copy(gyroLock = it) }
             if (img.api in 14..25) {

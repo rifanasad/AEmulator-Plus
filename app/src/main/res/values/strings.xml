@@ -454,6 +454,8 @@
     <string name="vs_host_battery">Use host battery status</string>
     <string name="vs_host_battery_sub">Sets the battery status of the VM to your device’s battery level and charging state.</string>
     <string name="vs_host_locale">Use host language</string>
+    <string name="vs_skip_bootanim">Skip boot animation</string>
+    <string name="vs_skip_bootanim_sub">Boots without the animation: one less full-screen renderer competing with the system for CPU during start-up. The Eco profile enables this. Applies at the next full boot.</string>
     <string name="vs_host_locale_sub">Boots the VM in your device’s language and region. Off keeps the firmware’s own default. Applies at the next full boot.</string>
     <string name="vs_soc">Chip (SoC) reported to the guest</string>
     <string name="vs_soc_sub">Written to /proc/cpuinfo and /sys/devices/soc0, and to the properties ro.board.platform (every Android version) and ro.soc.model / ro.soc.manufacturer (Android 12+). The core count and CPU frequencies follow it. Takes effect after a full VM restart.</string>

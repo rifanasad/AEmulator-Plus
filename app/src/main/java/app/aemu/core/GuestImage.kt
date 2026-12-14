@@ -83,6 +83,12 @@ data class VmSettings(
     val vibration: Boolean = true,
     val hostBattery: Boolean = true,
     /**
+     * Added for AEmulator Plus (2026-12-14). Boot without the boot animation: the animation is a full-screen renderer
+     * competing with the translated zygote for CPU while the system starts, so skipping it makes boot cheaper (and on
+     * small phones quicker). The Eco performance profile turns this on. Applies at the next full VM boot.
+     */
+    val skipBootAnimation: Boolean = false,
+    /**
      * Added for AEmulator Plus (2026-12-14). Boot the guest in the phone's language: [GuestLocale] maps the host locale
      * to `persist.sys.locale` (5.0+) or `persist.sys.language`/`persist.sys.country` (2.x-4.4). Off = the firmware's
      * own default locale, as before. Applies at the next full VM boot.
@@ -268,6 +274,7 @@ data class VmSettings(
         .put("keepScreenOn", keepScreenOn).put("showLed", showLed).put("native32", native32).put("translate32", translate32).put("mtMode", mtMode).put("legacyEngine", legacyEngine)
         .put("vibration", vibration)
         .put("hostBattery", hostBattery)
+        .put("skipBootAnimation", skipBootAnimation)
         .put("hostLocale", hostLocale)
         .put("folderShare", folderShare)
         .put("camera", camera)
@@ -461,6 +468,7 @@ data class VmSettings(
                 showLed = o.optBoolean("showLed", d.showLed),
                 vibration = o.optBoolean("vibration", d.vibration),
                 hostBattery = o.optBoolean("hostBattery", d.hostBattery),
+                skipBootAnimation = o.optBoolean("skipBootAnimation", d.skipBootAnimation),
                 hostLocale = o.optBoolean("hostLocale", d.hostLocale),
                 folderShare = o.optBoolean("folderShare", d.folderShare),
                 camera = o.optBoolean("camera", d.camera),

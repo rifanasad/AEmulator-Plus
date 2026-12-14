@@ -631,6 +631,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         overrides["persist.sys.timezone"] = gmtZone()
         // Added 2026-12-14: the phone's language reaches the guest too (GuestLocale); off keeps the firmware default
         if (settings.hostLocale) overrides.putAll(GuestLocale.hostProperties(img.api))
+        if (settings.skipBootAnimation) overrides["debug.sf.nobootanimation"] = "1"
         // debugging: run/props.extra — key=value lines on top of everything else
         File(paths.bin, "props.extra").takeIf { it.isFile }?.readLines()?.forEach { l ->
             val k = l.substringBefore('=').trim()
@@ -1511,6 +1512,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         overrides["persist.sys.timezone"] = gmtZone()
         // Added 2026-12-14: the phone's language reaches the guest too (GuestLocale); off keeps the firmware default
         if (s.hostLocale) overrides.putAll(GuestLocale.hostProperties(img.api))
+        if (s.skipBootAnimation) overrides["debug.sf.nobootanimation"] = "1"
         // what init reads after /system/build.prop: the default properties of a system-only image (8.0+) and the
         // vendor's own files (on a Treble image the vendor side is the engine's). Only what the image does not say.
         val later = LinkedHashMap<String, String>()
@@ -3495,6 +3497,9 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                 return
             }
             // below 4.1 (2.3, MIUI ICS) the animation does not quit by itself: killed, it leaves the GL bridge on its last frame
+            // Added 2026-12-14: the machine skips the animation (VmSettings.skipBootAnimation, Eco profile). Not starting
+            // it is cheaper than starting and killing it: no renderer competes with the zygote for the boot CPU.
+            if (settings.skipBootAnimation) { log("boot animation skipped (setting): no renderer during boot"); return }
             if (img.api < 16 || bootDoneAt != 0L || synchronized(procs) { procs.containsKey("bootanim") }) return
             InitPlan.optional(svc, img, paths.root)?.let { def ->
                 Thread { runCatching { startService(def) } }.start()

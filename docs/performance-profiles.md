@@ -12,6 +12,13 @@ aggressive memory killer) makes a phone hot and slow.
 | **Balanced** | 60 Hz | 60 Hz | JIT / no full AOT | medium (the historical rule) | stays on |
 | **Turbo** | phone maximum (`RefreshRate.HOST`) | 120 Hz | full AOT (`fullDexopt`) | light reclaim | stays on |
 
+Eco also **skips the boot animation** (`VmSettings.skipBootAnimation`): the animation is a full-screen renderer that
+competes with the translated zygote for CPU while the system starts, so booting without it is cheaper — and on phones
+with few cores, quicker. `GuestVm` does not start `bootanim` and writes `debug.sf.nobootanimation=1` for
+SurfaceFlinger. There is a separate toggle under OS behavior for machines that are not on Eco; changing it makes the
+profile read **Custom**, like any other tuned switch. Compare two boots with `boot stages (slowest first)` in the log
+(see [boot-timeline.md](boot-timeline.md)) to see what it buys on your phone.
+
 ## Behaviour
 
 - Applying a profile writes exactly those fields and leaves Wi-Fi, SIM,

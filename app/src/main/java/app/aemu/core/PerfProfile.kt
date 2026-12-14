@@ -32,6 +32,8 @@ object PerfProfile {
         val fullDexopt: Boolean,
         val memoryMode: String,
         val keepScreenOn: Boolean,
+        /** Added 2026-12-14: Eco also boots without the animation, one less renderer during boot. */
+        val skipBootAnimation: Boolean = false,
         val jit: Boolean = true,
         val hwui: Boolean = true,
     )
@@ -43,6 +45,7 @@ object PerfProfile {
             fullDexopt = false,
             memoryMode = MemoryMode.AGGRESSIVE.id,
             keepScreenOn = false,
+            skipBootAnimation = true,
         )
         Mode.BALANCED -> Tune(
             fbHz = RefreshRate.DEFAULT_HZ,
@@ -69,6 +72,7 @@ object PerfProfile {
             fullDexopt = t.fullDexopt,
             memoryMode = t.memoryMode,
             keepScreenOn = t.keepScreenOn,
+            skipBootAnimation = t.skipBootAnimation,
             jit = t.jit,
             hwui = t.hwui,
         )
@@ -78,7 +82,8 @@ object PerfProfile {
     fun matches(s: VmSettings, mode: Mode): Boolean {
         val t = tune(mode)
         return s.fbHz == t.fbHz && s.touchHz == t.touchHz && s.fullDexopt == t.fullDexopt &&
-            s.memoryMode == t.memoryMode && s.keepScreenOn == t.keepScreenOn && s.jit == t.jit && s.hwui == t.hwui
+            s.memoryMode == t.memoryMode && s.keepScreenOn == t.keepScreenOn && s.jit == t.jit && s.hwui == t.hwui &&
+            s.skipBootAnimation == t.skipBootAnimation
     }
 
     /** The profile [s] currently follows, or null when its tuned fields are a custom mix. */

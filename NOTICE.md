@@ -457,3 +457,12 @@ is the same as before. Nothing was run on a device or in qemu.
   or blue pause icon). `ui/Home.kt` grid card uses it; the classic list (`ImageCard`) and the 3D details row show a
   "Paused / Dijeda" chip (`vm_paused`). `ui/MainActivity.kt` reads the markers in the same polling pass as the slots.
 - Docs: `docs/pause-when-hidden.md`. No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-14: boot without the boot animation (Eco)
+
+- `core/GuestImage.kt`: `VmSettings.skipBootAnimation` (default off, JSON round-trip). `core/PerfProfile.kt`: the Eco
+  tune includes it, so `apply`/`matches`/`detect` treat it like the other tuned fields; `PerfProfileTest` covers it.
+- `core/GuestVm.kt`: `bootanim` is not started when the switch is on, and `debug.sf.nobootanimation=1` is written at
+  both boot-override sites — one less full-screen renderer competing with the zygote for the boot CPU.
+- `ui/SettingsSheet.kt`: "Skip boot animation" / "Lewati animasi boot" toggle. Docs: `docs/performance-profiles.md`.
+- No native binary was rebuilt and nothing was run on a device for this entry.
