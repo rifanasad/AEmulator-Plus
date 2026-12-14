@@ -38,6 +38,15 @@ Timers that came due while frozen fire late on resume instead of being lost; wat
 the same rule the guest already lives by. Everything of one machine is stopped together, so binder, the property
 service and the guest's own channels never observe half a machine.
 
+## But not while it is playing sound
+
+A machine whose guest is **audible** is not frozen: a music player, a video or a call is exactly the work a machine is
+kept running for in the background. `AudioOut` sees the guest's PCM frames, and `PcmActivity` tells real sound from
+the zero frames the guest's HAL writes while idle — "bytes arrived" alone would mean nothing. If a non-silent frame
+arrived within the last 30 s (`BackgroundAudioPolicy.AUDIBLE_WINDOW_MS`), the freeze is deferred and checked again
+every 15 s, so the machine still gets its saving once the sound stops, and a gap between tracks does not freeze the
+player mid-playlist. The log says `guest: not pausing while audio is playing` when this happens.
+
 ## What the host stops doing too
 
 Freezing the guest is only half of the saving: the VM's own Java threads used to keep supervising a machine that
@@ -53,9 +62,9 @@ could not change. While a machine is frozen (`GuestIdlePolicy`):
 
 ## Trade-offs
 
-- A machine paused in the background does not run background work (downloads, installs started from the guest, a
-  media player, remote `adb` sessions). Turn the setting off for a machine that is meant to work while hidden; the
-  `Keeper` notification and the process stay either way.
+- A machine paused in the background does not run background work (downloads, installs started from the guest, remote
+  `adb` sessions). Audible guests are the exception: they are not paused at all (above). Turn the setting off for a
+  machine that must work silently while hidden; the `Keeper` notification and the process stay either way.
 - The host's `:gl` and `:binder` helper processes of the slot are separate processes and are left running; they are idle
   while no window is attached.
 - `last boot` stays as it was: the freeze does not touch the boot-time statistics.

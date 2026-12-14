@@ -24,6 +24,13 @@ class AudioOut(
     @Volatile private var stop = false
     @Volatile var played = 0L
         private set
+    /**
+     * Added for AEmulator Plus (2026-12-14): the last time a frame was not digital silence ([PcmActivity]). The guest's
+     * HAL writes zero frames while idle, so this — not [played] — says whether the machine is audible; the background
+     * pause ([BackgroundAudioPolicy]) leaves a playing guest alone.
+     */
+    @Volatile var lastAudibleAt = 0L
+        private set
     @Volatile var muted = false
     @Volatile var audioCaptureHook: ((ByteArray, Int, Int) -> Unit)? = null
 
@@ -82,6 +89,7 @@ class AudioOut(
                     if (n < 0) break
                     if (n == 0) continue
                     if (played == 0L) log("audio started")
+                    if (PcmActivity.isAudible(buf, n)) lastAudibleAt = SystemClock.elapsedRealtime()
                     audioCaptureHook?.invoke(buf, 0, n)
                     val t = track
                     if (t != null && !muted) {

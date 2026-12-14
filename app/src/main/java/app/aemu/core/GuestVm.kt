@@ -231,6 +231,8 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
      * Freezes the running guest a moment after the window went away. The delay lets the work that follows the last boot
      * step (properties, dex2oat, the boot animation's exit) finish; a machine that is still booting is not frozen at
      * all, its boot would only stall until the window comes back. Called again when boot completes while hidden.
+     * Added 2026-12-14: an audible guest is not frozen ([BackgroundAudioPolicy]); the freeze is re-checked until the
+     * sound stops, so background music survives but a silent machine still gets its battery saving.
      */
     private fun scheduleBackgroundPause() {
         if (!settings.pauseWhenHidden || !windowHidden || stopping || state != State.RUNNING) return
@@ -238,7 +240,21 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         Thread({
             try {
                 Thread.sleep(BACKGROUND_PAUSE_DELAY_MS)
-                if (windowHidden && !stopping && state == State.RUNNING && settings.pauseWhenHidden) freezer.freeze()
+                var deferLogged = false
+                while (windowHidden && !stopping && state == State.RUNNING && settings.pauseWhenHidden) {
+                    // Added 2026-12-14: a guest that is *audible* (music, a video, a call) is not frozen — that would
+                    // silence the one thing the user keeps it running for. Looked at again, so the machine still
+                    // freezes once the sound stops (BackgroundAudioPolicy).
+                    if (!BackgroundAudioPolicy.isAudible(audio.lastAudibleAt, SystemClock.elapsedRealtime())) {
+                        freezer.freeze()
+                        break
+                    }
+                    if (!deferLogged) {
+                        log("guest: not pausing while audio is playing; checking again in ${BackgroundAudioPolicy.RECHECK_MS / 1000} s")
+                        deferLogged = true
+                    }
+                    Thread.sleep(BackgroundAudioPolicy.RECHECK_MS)
+                }
             } catch (_: InterruptedException) {
             } finally {
                 pauseScheduled.set(false)

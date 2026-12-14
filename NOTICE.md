@@ -429,3 +429,12 @@ is the same as before. Nothing was run on a device or in qemu.
 - `ui/VmListPolling.kt` (new): 1 s while a machine runs, 3 s when none does. `ui/MainActivity.kt` (running dots) and
   `ui/TabBar.kt` (`rememberVmTabs`, interval from the live tab count) use it. Covered by `VmListPollingTest`.
 - Docs: `docs/host-efficiency.md`. No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-14: background music survives the background pause
+
+- `core/BackgroundAudioPolicy.kt` (new): `PcmActivity.isAudible` tells real PCM sound from the zero frames an idle
+  guest HAL writes; `BackgroundAudioPolicy` (30 s audible window, 15 s re-check) decides whether a hidden machine may
+  freeze. Covered by `PcmActivityTest` and `BackgroundAudioPolicyTest`.
+- `core/AudioOut.kt`: `lastAudibleAt`, updated on non-silent frames. `core/GuestVm.kt`: `scheduleBackgroundPause` now
+  defers the freeze while the guest is audible and re-checks until the sound stops, logging the deferral once.
+- Docs: `docs/pause-when-hidden.md`. No native binary was rebuilt and nothing was run on a device for this entry.
