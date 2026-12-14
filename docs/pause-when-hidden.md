@@ -73,3 +73,11 @@ could not change. While a machine is frozen (`GuestIdlePolicy`):
 
 VM settings → OS behavior → *Pause when hidden* off. The setting is stored per machine (`pauseWhenHidden` in the image
 JSON) and applies immediately, without a reboot. Machines saved before this release default to **on**.
+
+## The library shows it
+
+A frozen machine is alive but costs no CPU, and the library now says so: the grid card's green running dot becomes a
+blue **pause badge**, and the classic list and the 3D details row get a **Paused / Dijeda** chip. The state travels
+through a marker file per machine (`files/vm-paused/<id>.paused`, `PauseRegistry`), written on freeze and removed on
+resume, stop or boot — the badge is only drawn for a machine that is also running, so a marker left behind by a dead
+process is never shown. `VmBadge` (`NONE` / `RUNNING` / `PAUSED`) holds the display rule.

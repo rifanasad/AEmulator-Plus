@@ -447,3 +447,13 @@ is the same as before. Nothing was run on a device or in qemu.
 - `ui/SettingsSheet.kt`: reads `BatteryManager` (level, charging) and `PowerManager.currentThermalStatus` (API 29+),
   shows the advice and the reason (`vs_perf_reason_hot` / `vs_perf_reason_battery`, English and Indonesian).
 - Docs: `docs/performance-profiles.md`. No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-14: the library shows which machines are paused
+
+- `core/PauseRegistry.kt` (new): `<id>.paused` markers written on freeze and cleared on resume/stop/boot, plus pure
+  `parsePausedIds`. `core/GuestVm.kt`: `freezeGuest`/`thawGuest` wrap the freezer so the badge always follows it.
+  Covered by `PauseRegistryTest`.
+- `ui/VmBadge.kt` (new): `vmBadge(active, paused)` (paused wins, nothing when stopped) and `VmStatusBadge` (green dot
+  or blue pause icon). `ui/Home.kt` grid card uses it; the classic list (`ImageCard`) and the 3D details row show a
+  "Paused / Dijeda" chip (`vm_paused`). `ui/MainActivity.kt` reads the markers in the same polling pass as the slots.
+- Docs: `docs/pause-when-hidden.md`. No native binary was rebuilt and nothing was run on a device for this entry.

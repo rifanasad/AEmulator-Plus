@@ -224,10 +224,17 @@ fun Library(model: LibraryModel) {
     val ctx = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var activeVmIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    // Added 2026-12-14: frozen machines, read in the same pass (PauseRegistry), for the paused badge
+    var pausedVmIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(lifecycleOwner) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
-                activeVmIds = withContext(Dispatchers.IO) { app.aemu.core.VmSlots.snapshot(ctx).ids }
+                val status = withContext(Dispatchers.IO) {
+                    app.aemu.core.VmSlots.snapshot(ctx).ids to
+                        app.aemu.core.PauseRegistry.pausedIds(java.io.File(ctx.filesDir, "vm-paused"))
+                }
+                activeVmIds = status.first
+                pausedVmIds = status.second
                 // Added 2026-12-14: 3 s when nothing runs, 1 s while a machine is up (VmListPolling)
                 delay(VmListPolling.intervalMs(activeVmIds.size))
             }
@@ -412,6 +419,7 @@ fun Library(model: LibraryModel) {
                                     .libraryDragVisual(controller, img.id, lockX = false)
                                     .then(if (row.folderId != null) Modifier.border(2.dp, folderEdge, MaterialTheme.shapes.extraLarge) else Modifier),
                                 active = img.id in activeVmIds,
+                                paused = img.id in pausedVmIds,
                                 onStart = { VmActivity.start(ctx, img.id) },
                                 onSettings = { settingsFor = img },
                                 onRename = { renameFor = img },
@@ -447,6 +455,7 @@ fun Library(model: LibraryModel) {
                     else Library3D(
                         ordered,
                         activeVmIds,
+                        pausedVmIds,
                         baseNameOf = { img -> images.firstOrNull { it.id == img.baseId }?.name },
                         onStart = { img, lowPower -> VmActivity.start(ctx, img.id, lowPower = lowPower) },
                         onSettings = { settingsFor = it },
@@ -524,6 +533,7 @@ fun Library(model: LibraryModel) {
                                             onProfile = { applyProfile(img) },
                                             baseName = images.firstOrNull { it.id == img.baseId }?.name,
                                             active = img.id in activeVmIds,
+                                            paused = img.id in pausedVmIds,
                                             modifier = if (row.folderId != null) Modifier.border(2.dp, folderEdge, MaterialTheme.shapes.large) else Modifier,
                                         )
                                     }
@@ -932,7 +942,7 @@ private fun ImportCard(s: ImportState, onCancel: () -> Unit, onDismiss: () -> Un
 
 @Composable
 @OptIn(ExperimentalFoundationApi::class)
-private fun ImageCard(img: GuestImage, onStart: () -> Unit, onSettings: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onMoveToFolder: () -> Unit, baseName: String? = null, active: Boolean = false, modifier: Modifier = Modifier, onProfile: (() -> Unit)? = null) {
+private fun ImageCard(img: GuestImage, onStart: () -> Unit, onSettings: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit, onMoveToFolder: () -> Unit, baseName: String? = null, active: Boolean = false, modifier: Modifier = Modifier, onProfile: (() -> Unit)? = null, paused: Boolean = false) {
     val ctx = LocalContext.current
     val lowPowerLabel = stringResource(R.string.lpm_start)
     Card(modifier = modifier, shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -956,6 +966,7 @@ private fun ImageCard(img: GuestImage, onStart: () -> Unit, onSettings: () -> Un
                 if (profileLabel != null && onProfile != null) {
                     AssistChip(onClick = { onProfile.invoke() }, label = { Text(profileLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 }
+                if (paused) AssistChip(onClick = {}, label = { Text(stringResource(R.string.vm_paused), maxLines = 1, overflow = TextOverflow.Ellipsis) })
                 AssistChip(onClick = {}, label = { Text(LibraryLabels.compactSkin(img.skin), maxLines = 1, overflow = TextOverflow.Ellipsis) })
 
                 AssistChip(onClick = {}, label = { Text("${img.settings.width}×${img.settings.height}", maxLines = 1, overflow = TextOverflow.Ellipsis) })

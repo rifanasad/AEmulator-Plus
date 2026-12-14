@@ -669,6 +669,7 @@
     <string name="vs_perf_reason_hot">The device is hot: Eco reduces throttling and keeps the VM responsive for longer.</string>
     <string name="vs_perf_reason_battery">Battery is low and the device is not charging: Eco caps the guest at 30 Hz to save power.</string>
     <string name="search_library">Search library</string>
+    <string name="vm_paused">Paused</string>
     <string name="search_nothing">No machine matches “%1$s”.</string>
     <string name="vs_perf_recommended">Recommended for this phone: %1$s</string>
     <string name="vs_sec_memory">Memory</string>

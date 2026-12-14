@@ -126,6 +126,8 @@ fun MachineCard(
     onDelete: () -> Unit,
     onMoveToFolder: (() -> Unit)? = null,
     active: Boolean = false,
+    /** Added 2026-12-14: the guest is SIGSTOPed (PauseRegistry); the corner shows a pause badge instead of the dot. */
+    paused: Boolean = false,
     /** Added 2026-12-08: tapping the profile badge cycles Eco → Balanced → Turbo (null = a read-only caller). */
     onProfile: (() -> Unit)? = null,
 ) {
@@ -191,8 +193,9 @@ fun MachineCard(
                 Text(profileLabel, style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp))
             }
-            // a machine that runs in the background (its tab was minimized): a green dot, the button opens it
-            if (active) Box(Modifier.align(Alignment.TopStart).padding(12.dp).size(10.dp).background(Color(0xFF4CAF50), CircleShape))
+            // a machine that runs in the background (its tab was minimized): a green dot, the button opens it.
+            // Added 2026-12-14: a frozen machine shows a blue pause badge instead — it is alive but costs no CPU.
+            VmStatusBadge(vmBadge(active, paused), Modifier.align(Alignment.TopStart).padding(12.dp))
         }
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp)) {
             Text(img.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

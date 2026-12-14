@@ -126,6 +126,8 @@ import kotlin.math.sin
 internal fun Library3D(
     images: List<GuestImage>,
     activeVmIds: Set<String>,
+    /** Added 2026-12-14: frozen machines (PauseRegistry); the details row gets a "Paused" chip. */
+    pausedVmIds: Set<String> = emptySet(),
     baseNameOf: (GuestImage) -> String?,
     onStart: (GuestImage, Boolean) -> Unit,
     onSettings: (GuestImage) -> Unit,
@@ -220,7 +222,7 @@ internal fun Library3D(
                 }
             }
             PageDots(images.size, pager.currentPage)
-            Details(current, current.id in activeVmIds, baseNameOf(current), ::start, onSettings, onRename, onDelete)
+            Details(current, current.id in activeVmIds, baseNameOf(current), ::start, onSettings, onRename, onDelete, paused = current.id in pausedVmIds)
         }
     }
 }
@@ -463,7 +465,7 @@ private fun PageDots(count: Int, current: Int) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Details(img: GuestImage, active: Boolean, baseName: String?, onStart: (GuestImage, Boolean) -> Unit,
-                    onSettings: (GuestImage) -> Unit, onRename: (GuestImage) -> Unit, onDelete: (GuestImage) -> Unit) {
+                    onSettings: (GuestImage) -> Unit, onRename: (GuestImage) -> Unit, onDelete: (GuestImage) -> Unit, paused: Boolean = false) {
     val ctx = LocalContext.current
     val lowPowerLabel = stringResource(R.string.lpm_start)
     Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -474,6 +476,7 @@ private fun Details(img: GuestImage, active: Boolean, baseName: String?, onStart
             AssistChip(onClick = {}, label = { Text(LibraryLabels.compactSkin(img.skin), maxLines = 1) })
             AssistChip(onClick = {}, label = { Text("${img.settings.width}×${img.settings.height}", maxLines = 1) })
             AssistChip(onClick = {}, label = { Text(Formatter.formatShortFileSize(ctx, img.sizeBytes), maxLines = 1) })
+            if (paused) AssistChip(onClick = {}, label = { Text(stringResource(R.string.vm_paused), maxLines = 1) })
         }
         if (baseName != null) Text(stringResource(R.string.container_of, baseName), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -224,7 +224,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
     /** The machine's window is back: whatever [onWindowHidden] stopped runs again. */
     fun onWindowVisible() {
         windowHidden = false
-        if (freezer.active) freezer.thaw()
+        if (freezer.active) thawGuest()
     }
 
     /**
@@ -246,7 +246,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
                     // silence the one thing the user keeps it running for. Looked at again, so the machine still
                     // freezes once the sound stops (BackgroundAudioPolicy).
                     if (!BackgroundAudioPolicy.isAudible(audio.lastAudibleAt, SystemClock.elapsedRealtime())) {
-                        freezer.freeze()
+                        freezeGuest()
                         break
                     }
                     if (!deferLogged) {
@@ -386,6 +386,20 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
      * translator and every guest app keep using the CPU behind a window nobody can see.
      */
     private val freezer = GuestFreezer({ ownPids() }, ::log)
+
+    /** Added 2026-12-14: the library's "paused" badge reads these markers ([PauseRegistry]). */
+    private val pauseRegistry = PauseRegistry(File(ctx.filesDir, "vm-paused"))
+
+    /** Freezes the guest and marks it paused for the library. A failed marker write never fails the freeze. */
+    private fun freezeGuest() {
+        if (freezer.freeze() > 0) pauseRegistry.mark(img.id)
+    }
+
+    /** Resumes the guest and clears the badge. stop()/boot() go through here too, so no stale badge survives. */
+    private fun thawGuest() {
+        freezer.thaw()
+        pauseRegistry.clear(img.id)
+    }
     /** The machine's window is not on screen (another tab, the library, the screen turned off). */
     @Volatile private var windowHidden = false
     private val pauseScheduled = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -506,7 +520,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
             setState(State.FAILED)
             return
         }
-        if (freezer.active) freezer.thaw()
+        if (freezer.active) thawGuest()
         stopping = false
         failure = null
         setAdbd(false)
@@ -4670,7 +4684,7 @@ class GuestVm(val ctx: Context, val img: GuestImage, val lowPowerBoot: Boolean =
         if (state == State.STOPPED) return
         stopping = true
         // never shut down through a frozen guest: sync and the daemons' own exit would wait for the timeout
-        if (freezer.active) freezer.thaw()
+        if (freezer.active) thawGuest()
         setState(State.STOPPING)
         log("stopping system")
         try {
