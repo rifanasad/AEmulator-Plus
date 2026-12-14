@@ -28,6 +28,13 @@ printed, longest first.
 - A reboot (`bootAt` changes) starts a fresh timeline.
 - The clock is `SystemClock.elapsedRealtime()`, the same monotonic clock as `bootAt`, and gaps are clamped at zero.
 
+## Where it is kept
+
+The summary is also saved in the machine's profile (`bootStages` in the image JSON, next to `lastBootMs` and
+`bootCount`), so the settings sheet can show **"Last boot, slowest stages: …"** in the performance section, right under
+the profile recommendation. That makes the effect of a profile change visible without opening the log: switch Eco on
+(which also skips the boot animation), reboot, and compare the line.
+
 ## Code
 
 - `app/src/main/java/app/aemu/core/BootTimeline.kt`: `mark`, `clear`, `gaps`, `summary`; the clock is injected.

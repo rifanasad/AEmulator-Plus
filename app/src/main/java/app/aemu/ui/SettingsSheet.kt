@@ -311,6 +311,11 @@ fun SettingsSheet(img: GuestImage, onDismiss: () -> Unit, onSave: (VmSettings, S
                 stringResource(if (advice.reason == PowerAdvice.Reason.HOT) R.string.vs_perf_reason_hot else R.string.vs_perf_reason_battery),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 2.dp))
+            // Added 2026-12-14: what the last boot spent its time on (BootTimeline), next to the profile it suggests
+            if (img.bootStages.isNotBlank()) Text(
+                stringResource(R.string.vs_boot_stages, img.bootStages),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp))
             Spacer(Modifier.height(8.dp))
             Toggle(stringResource(R.string.vs_gpu), stringResource(R.string.vs_gpu_sub), s.gpu) { s = s.copy(gpu = it) }
             if (s.gpu && img.api >= VulkanBridge.MIN_API) Toggle(stringResource(R.string.vs_vulkan), stringResource(R.string.vs_vulkan_sub), s.vulkan) { s = s.copy(vulkan = it) }

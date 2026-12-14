@@ -466,3 +466,11 @@ is the same as before. Nothing was run on a device or in qemu.
   both boot-override sites — one less full-screen renderer competing with the zygote for the boot CPU.
 - `ui/SettingsSheet.kt`: "Skip boot animation" / "Lewati animasi boot" toggle. Docs: `docs/performance-profiles.md`.
 - No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-14: the boot breakdown is kept and shown
+
+- `core/GuestImage.kt`: `bootStages` in the image JSON (default empty for old images). `core/GuestVm.kt`: both
+  `ImageStore.update(lastBootMs…)` sites also save `bootTimeline.summary(bootAt)`.
+- `ui/SettingsSheet.kt`: "Last boot, slowest stages" under the performance recommendation (`vs_boot_stages`, English
+  and Indonesian). Covered by `BootStagesJsonTest`. Docs: `docs/boot-timeline.md`.
+- No native binary was rebuilt and nothing was run on a device for this entry.

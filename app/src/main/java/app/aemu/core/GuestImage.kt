@@ -662,6 +662,8 @@ data class GuestImage(
     val runtime: String = "dalvik",
     val warnings: List<String> = emptyList(),
     val lastBootMs: Long = 0,
+    /** Added for AEmulator Plus (2026-12-14): the slowest stages of the last boot ([BootTimeline.summary]), shown in the settings sheet. */
+    val bootStages: String = "",
     val bootCount: Int = 0,
     /** версия анализатора, которым построен профиль; устаревший профиль пересчитывается перед запуском */
     val profileVersion: Int = 0,
@@ -707,7 +709,7 @@ data class GuestImage(
         .put("createdAt", createdAt).put("sizeBytes", sizeBytes)
         .put("sourceName", sourceName).put("runtime", runtime)
         .put("warnings", JSONArray(warnings))
-        .put("lastBootMs", lastBootMs).put("bootCount", bootCount)
+        .put("lastBootMs", lastBootMs).put("bootCount", bootCount).put("bootStages", bootStages)
         .put("profileVersion", profileVersion)
         .put("baseId", baseId)
         .put("buildId", buildId)
@@ -744,6 +746,7 @@ data class GuestImage(
                 runtime = o.optString("runtime", "dalvik"),
                 warnings = warn,
                 lastBootMs = o.optLong("lastBootMs", 0),
+                bootStages = o.optString("bootStages", ""),
                 bootCount = o.optInt("bootCount", 0),
                 profileVersion = o.optInt("profileVersion", 0),
                 baseId = o.optString("baseId", ""),
