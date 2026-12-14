@@ -112,7 +112,7 @@ internal object TabActions {
     }
 }
 
-/** The open tabs, refreshed once a second while the window is on screen. */
+/** The open tabs, refreshed while the window is on screen: every second with a machine up, every 3 s otherwise. */
 @Composable
 internal fun rememberVmTabs(): State<List<TabRegistry.Tab>> {
     val ctx = LocalContext.current.applicationContext
@@ -121,8 +121,10 @@ internal fun rememberVmTabs(): State<List<TabRegistry.Tab>> {
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             while (true) {
-                state.value = withContext(Dispatchers.IO) { runCatching { TabRegistry.live(ctx) }.getOrDefault(state.value) }
-                delay(1000)
+                val tabs = withContext(Dispatchers.IO) { runCatching { TabRegistry.live(ctx) }.getOrDefault(state.value) }
+                state.value = tabs
+                // Added 2026-12-14: an idle library must not re-read the registry every second (VmListPolling)
+                delay(VmListPolling.intervalMs(tabs.sumOf { it.ids.size }))
             }
         }
     }

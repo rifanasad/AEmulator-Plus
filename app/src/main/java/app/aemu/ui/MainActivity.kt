@@ -228,7 +228,8 @@ fun Library(model: LibraryModel) {
         lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             while (true) {
                 activeVmIds = withContext(Dispatchers.IO) { app.aemu.core.VmSlots.snapshot(ctx).ids }
-                delay(1000)
+                // Added 2026-12-14: 3 s when nothing runs, 1 s while a machine is up (VmListPolling)
+                delay(VmListPolling.intervalMs(activeVmIds.size))
             }
         }
     }

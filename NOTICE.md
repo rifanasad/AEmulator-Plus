@@ -423,3 +423,9 @@ is the same as before. Nothing was run on a device or in qemu.
 - `core/GuestImage.kt`: `VmSettings.hostLocale` (default on, JSON round-trip). `core/GuestVm.kt`: applied at both
   `persist.sys.timezone` sites. `ui/SettingsSheet.kt`: toggle "Use host language" / "Gunakan bahasa host".
 - Docs: `docs/host-locale.md`. No native binary was rebuilt and nothing was run on a device for this entry.
+
+## 2026-12-14: the idle library stops re-reading the VM registry every second
+
+- `ui/VmListPolling.kt` (new): 1 s while a machine runs, 3 s when none does. `ui/MainActivity.kt` (running dots) and
+  `ui/TabBar.kt` (`rememberVmTabs`, interval from the live tab count) use it. Covered by `VmListPollingTest`.
+- Docs: `docs/host-efficiency.md`. No native binary was rebuilt and nothing was run on a device for this entry.
